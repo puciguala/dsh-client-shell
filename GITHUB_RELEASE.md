@@ -6,6 +6,24 @@
 - 在 Windows Runner 构建 `.exe` / `.msi`；
 - 在 Ubuntu Runner 安装 Android SDK/NDK，构建内部使用的 debug APK，并上传到同一个 Release。
 
+## 只构建测试包，不发 Release
+
+仓库还包含 [.github/workflows/test-build.yml](.github/workflows/test-build.yml)。它只上传 GitHub Actions Artifact，不创建 Release，也不会触发桌面自动更新。
+
+使用方式：
+
+```text
+GitHub 仓库 → Actions → Test build → Run workflow
+```
+
+选择分支并点击 **Run workflow**。完成后进入这次运行页面，在 **Artifacts** 区域下载：
+
+- `dsh-client-macos-test-*`
+- `dsh-client-windows-test-*`
+- `dsh-client-android-test-*`
+
+测试包默认保留 14 天。把仓库设为 **Private**，只有有仓库权限的你自己能看到和下载这些包；它们不会出现在 Releases 页面。
+
 ## 只需要你做的事情
 
 ### 1. 创建 GitHub 仓库并推送

@@ -1,0 +1,120 @@
+name: Test build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_android:
+        description: Build the Android debug APK too
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Test build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Disable updater for private test package
+        shell: node {0}
+        run: |
+          const fs = require('fs');
+          const path = 'src-tauri/tauri.conf.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          delete config.plugins?.updater;
+          fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
+
+      - name: Build test package
+        run: npm run tauri build
+
+      - name: Upload macOS test package
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-client-macos-test-${{ github.run_number }}
+          path: |
+            src-tauri/target/release/bundle/macos/*
+            src-tauri/target/release/bundle/dmg/*
+          retention-days: 14
+
+      - name: Upload Windows test package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-client-windows-test-${{ github.run_number }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*
+            src-tauri/target/release/bundle/msi/*
+          retention-days: 14
+
+  android:
+    name: Test build Android debug APK
+    if: inputs.build_android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.0.13004108"
+
+      - name: Set up Rust Android target
+        run: rustup target add aarch64-linux-android
+
+      - name: Initialize Android project
+        run: npm run tauri android init
+
+      - name: Disable updater for private test package
+        shell: node {0}
+        run: |
+          const fs = require('fs');
+          const path = 'src-tauri/tauri.conf.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          delete config.plugins?.updater;
+          fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
+
+      - name: Build Android debug APK
+        run: npm run tauri android build -- --debug
+
+      - name: Upload Android test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-client-android-test-${{ github.run_number }}
+          path: src-tauri/gen/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
