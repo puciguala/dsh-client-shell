@@ -89,6 +89,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android SDK components
         run: |
@@ -108,6 +110,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          apk=$(find src-tauri/gen/android/app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -type f | head -n 1)
           test -n "$apk"
           gh release upload "${GITHUB_REF_NAME}" "$apk#DSH-Client-${GITHUB_REF_NAME}-debug.apk" --clobber
