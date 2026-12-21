@@ -59,9 +59,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dsh-client-${{ matrix.target }}-test-${{ github.run_number }}
-          path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*
-            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
           retention-days: 14
 
       - name: Upload Windows test package
@@ -69,9 +67,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dsh-client-${{ matrix.target }}-test-${{ github.run_number }}
-          path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*
-            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
           retention-days: 14
 
   android:

@@ -24,6 +24,8 @@ GitHub 仓库 → Actions → Test build → Run workflow
 - `dsh-client-windows-test-*`
 - `dsh-client-android-test-*`
 
+测试 Artifact 下载时，GitHub 会统一套一层 ZIP，这是 GitHub Actions Artifact 的容器格式；解压后 macOS 内是 `.dmg`，Windows 内是 NSIS 安装 `.exe`，并不是应用本身被打成 ZIP。测试流程只上传 `.dmg`、Windows `.exe` 和 Android `.apk`，不上传 MSI。
+
 测试包默认保留 14 天。把仓库设为 **Private**，只有有仓库权限的你自己能看到和下载这些包；它们不会出现在 Releases 页面。
 
 ## 只需要你做的事情
@@ -78,6 +80,8 @@ git push origin main --tags
 ```
 
 工作流完成后，Release 中会出现 macOS、Windows 和 Android debug APK。桌面端使用 `检查更新` 按钮读取 `latest.json`，校验更新签名后下载、安装并重启。
+
+正式 Release 可能额外包含 `.app.tar.gz`、`.msi` 和 updater 签名文件。`.app.tar.gz` 是 Tauri updater 的桌面更新载荷，不是给用户手动安装的主包；手动安装优先使用 macOS `.dmg` 和 Windows NSIS `.exe`。
 
 ## Android 说明
 
