@@ -10,12 +10,21 @@ permissions:
 
 jobs:
   desktop:
-    name: Build ${{ matrix.os }}
+    name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, windows-latest]
+        include:
+          - name: macOS Intel
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+          - name: macOS Apple Silicon
+            os: macos-15-intel
+            target: aarch64-apple-darwin
+          - name: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -27,6 +36,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Set up Rust target
+        run: rustup target add ${{ matrix.target }}
 
       - name: Validate updater placeholders
         shell: node {0}
@@ -51,6 +63,7 @@ jobs:
           releaseBody: Automated desktop and Android internal build.
           releaseDraft: false
           prerelease: false
+          args: --target ${{ matrix.target }}
 
   android:
     name: Build Android debug APK

@@ -2,7 +2,7 @@
 
 仓库配置已经包含 [.github/workflows/release.yml](.github/workflows/release.yml)。推送 `v*` 标签后，GitHub Actions 会：
 
-- 在 macOS Runner 构建 `.dmg`；
+- 在 macOS Runner 分别构建 Intel (`x86_64`) 和 Apple Silicon (`aarch64`) 两个 `.dmg`；
 - 在 Windows Runner 构建 `.exe` / `.msi`；
 - 在 Ubuntu Runner 安装 Android SDK/NDK，构建内部使用的 debug APK，并上传到同一个 Release。
 
@@ -19,6 +19,8 @@ GitHub 仓库 → Actions → Test build → Run workflow
 选择分支并点击 **Run workflow**。完成后进入这次运行页面，在 **Artifacts** 区域下载：
 
 - `dsh-client-macos-test-*`
+- `dsh-client-x86_64-apple-darwin-test-*`
+- `dsh-client-aarch64-apple-darwin-test-*`
 - `dsh-client-windows-test-*`
 - `dsh-client-android-test-*`
 
