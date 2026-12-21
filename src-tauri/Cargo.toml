@@ -1,0 +1,29 @@
+[package]
+name = "dsh-client-shell"
+version = "0.1.0"
+description = "Cross-platform Tauri shell for DSH Clients"
+authors = ["DSH"]
+edition = "2021"
+build = "build.rs"
+
+[lib]
+name = "dsh_client_shell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.6" }
+
+[dependencies]
+tauri = { version = "=2.12.2", features = [] }
+tauri-plugin-notification = "=2.8.1"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync", "process"] }
+tokio-tungstenite = { version = "0.27", features = ["rustls-tls-native-roots"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

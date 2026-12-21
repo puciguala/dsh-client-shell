@@ -1,0 +1,15 @@
+{
+  "name": "dsh-client-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform Tauri shell for named DSH Clients and multiple Hosts.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "check": "node --check src/app.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.2"
+  }
+}

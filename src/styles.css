@@ -1,0 +1,30 @@
+:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; background: #f8fafc; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+button { border: 1px solid #cbd5e1; border-radius: 6px; background: white; padding: 6px 10px; cursor: pointer; }
+button:hover { background: #e2e8f0; }
+.topbar { height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; background: white; border-bottom: 1px solid #e2e8f0; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.muted { color: #64748b; font-size: 12px; }
+.layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 54px); }
+.host-list { padding: 10px; background: #f1f5f9; border-right: 1px solid #e2e8f0; overflow: auto; }
+.host-card { width: 100%; display: block; text-align: left; margin-bottom: 8px; padding: 10px; background: white; }
+.host-card.active { border-color: #0284c7; box-shadow: 0 0 0 2px rgb(2 132 199 / 15%); }
+.host-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.host-meta { margin-top: 5px; font-size: 11px; color: #64748b; line-height: 1.4; }
+.content { min-width: 0; display: flex; flex-direction: column; }
+.status { padding: 9px 14px; border-bottom: 1px solid #e2e8f0; }
+.empty { margin: auto; color: #64748b; }
+.tabs { display: flex; gap: 4px; padding: 6px 10px 0; overflow-x: auto; background: #f8fafc; }
+.tab { white-space: nowrap; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tab.active { color: #0369a1; border-color: #0284c7; }
+.frames { position: relative; flex: 1; min-height: 500px; }
+.frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: white; }
+dialog { border: 0; border-radius: 10px; padding: 0; box-shadow: 0 16px 60px rgb(15 23 42 / 25%); width: min(420px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgb(15 23 42 / 30%); }
+dialog form { padding: 18px; }
+dialog label { display: block; margin: 12px 0; font-size: 13px; }
+dialog input { width: 100%; margin-top: 6px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .host-list { max-height: 190px; border-right: 0; border-bottom: 1px solid #e2e8f0; } .frames { min-height: calc(100vh - 300px); } }

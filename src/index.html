@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DSH Client</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main id="app" aria-live="polite">
+      <header class="topbar">
+        <div><strong>DSH Client</strong><span id="client-id" class="muted"></span></div>
+        <div class="toolbar">
+          <button id="discover">刷新发现</button>
+          <button id="add-host">手动添加 Host</button>
+          <button id="settings">设置</button>
+        </div>
+      </header>
+      <section class="layout">
+        <aside id="host-list" class="host-list" aria-label="Host 列表"></aside>
+        <section class="content">
+          <div id="status" class="status muted">正在初始化…</div>
+          <div id="empty" class="empty">请选择一个 Host，或刷新发现。</div>
+          <div id="tabs" class="tabs" role="tablist"></div>
+          <div id="frames" class="frames"></div>
+        </section>
+      </section>
+      <dialog id="host-dialog">
+        <form method="dialog" id="host-form">
+          <h2>添加 Host 地址</h2>
+          <label>已有 Host ID（可选）<input name="hostId" placeholder="UUID" /></label>
+          <label>地址<input name="endpoint" placeholder="http://192.168.1.20:3081" required /></label>
+          <div class="dialog-actions"><button value="cancel">取消</button><button value="default">验证并保存</button></div>
+        </form>
+      </dialog>
+      <dialog id="settings-dialog">
+        <form method="dialog" id="settings-form">
+          <h2>Client 设置</h2>
+          <label>Client 名称<input name="clientName" placeholder="设备名" /></label>
+          <p class="muted">Client ID 由外壳生成并持久化，Host 侧保存通知凭据。</p>
+          <div class="dialog-actions"><button value="cancel">关闭</button><button value="default">保存</button></div>
+        </form>
+      </dialog>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

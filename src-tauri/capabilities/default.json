@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Local shell capabilities only; remote DSH pages remain untrusted and cannot invoke native commands.",
+  "windows": ["main"],
+  "permissions": ["core:default", "notification:default"]
+}
