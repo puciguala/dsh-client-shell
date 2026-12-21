@@ -15,9 +15,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "__REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY__",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU5QkFERjczRkEyRjkxN0UKUldSK2tTLzZjOSs2NmNMcmVMYVlKaDJkZXF0dTRwSHQ5bHNobTBkdEpyWmFWUEtuOFNxT0w3czAK%",
       "endpoints": [
-        "https://github.com/REPLACE_WITH_GITHUB_OWNER/dsh-client-shell/releases/latest/download/latest.json"
+        "https://github.com/puciguala/dsh-client-shell/releases/latest/download/latest.json"
       ]
     }
   },
