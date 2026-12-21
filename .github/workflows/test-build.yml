@@ -19,13 +19,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-15-intel, windows-latest]
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -33,13 +33,8 @@ jobs:
         run: npm install
 
       - name: Disable updater for private test package
-        shell: node {0}
         run: |
-          const fs = require('fs');
-          const path = 'src-tauri/tauri.conf.json';
-          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
-          delete config.plugins?.updater;
-          fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
+          node -e "const fs=require('fs'); const path='src-tauri/tauri.conf.json'; const config=JSON.parse(fs.readFileSync(path,'utf8')); delete config.plugins?.updater; fs.writeFileSync(path, JSON.stringify(config,null,2)+'\n');"
 
       - name: Build test package
         run: npm run tauri build
@@ -70,10 +65,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -81,7 +76,7 @@ jobs:
         run: npm install
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -101,13 +96,8 @@ jobs:
         run: npm run tauri android init
 
       - name: Disable updater for private test package
-        shell: node {0}
         run: |
-          const fs = require('fs');
-          const path = 'src-tauri/tauri.conf.json';
-          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
-          delete config.plugins?.updater;
-          fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
+          node -e "const fs=require('fs'); const path='src-tauri/tauri.conf.json'; const config=JSON.parse(fs.readFileSync(path,'utf8')); delete config.plugins?.updater; fs.writeFileSync(path, JSON.stringify(config,null,2)+'\n');"
 
       - name: Build Android debug APK
         run: npm run tauri android build -- --debug
