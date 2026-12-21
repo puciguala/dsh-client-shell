@@ -1,3 +1,5 @@
+import { checkAndInstallUpdate } from './updater.js';
+
 const tauri = window.__TAURI__ || {};
 const invoke = tauri.core?.invoke || (async () => { throw new Error('Tauri bridge unavailable'); });
 const listen = tauri.event?.listen || (async () => () => {});
@@ -63,6 +65,7 @@ async function main() {
   try { model.clientId = await invoke('get_client_id'); } catch (error) { setStatus(`初始化失败：${error.message || error}`, true); return; }
   await loadHosts();
   $('discover').addEventListener('click', discover); $('add-host').addEventListener('click', openHostDialog); $('settings').addEventListener('click', openSettings);
+  $('check-update').addEventListener('click', async () => { setStatus('正在检查更新…'); try { const result = await checkAndInstallUpdate((message) => setStatus(message)); setStatus(result.message); } catch (error) { setStatus(`更新失败：${error.message || error}`, true); } });
   await listen('bridge-event', (event) => handleBridgeEvent(event.payload));
   if (tauri.notification?.onAction) await tauri.notification.onAction((event) => { const extra = event.notification?.extra || {}; if (extra.hostId && extra.sessionId) openSession(extra.hostId, extra.sessionId); else if (extra.hostId) selectHost(extra.hostId); });
   window.addEventListener('online', discover); window.addEventListener('offline', () => setStatus('网络已断开，等待恢复…', true)); window.addEventListener('focus', () => invoke('set_presence', { foreground: true, visible: true, active_session_id: null }).catch(() => {})); window.addEventListener('blur', () => invoke('set_presence', { foreground: false, visible: false, active_session_id: null }).catch(() => {}));

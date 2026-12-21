@@ -676,8 +676,12 @@ async fn set_client_name(client_name: String, state: State<'_, BridgeState>) -> 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             app.manage(BridgeState::new(app.handle().clone()));
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

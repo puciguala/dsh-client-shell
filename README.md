@@ -16,6 +16,10 @@ Rust 后台位于 `src-tauri/src/lib.rs`，Client ID 和 Host 元数据保存在
 
 配置保留 Android 移动入口。Android 调试/开发包由 Gradle 使用 debug keystore 自动签名，可以安装到设备继续验收；正式发布包仍需要 Android 签名配置。完整 Android 构建需要 Android Studio/JDK/SDK/NDK 和相应 Rust targets；当前开发环境没有这些工具，因此未声称 Android 构建已通过。移动端广播发现失败时仍保留手动地址校验。
 
+## GitHub 自动打包与更新
+
+发布工作流、updater 密钥配置和只需用户完成的 GitHub 步骤见 [GITHUB_RELEASE.md](GITHUB_RELEASE.md)。桌面端支持 Tauri updater；Android 由 GitHub Release 提供内部 debug APK。
+
 ## 安全边界
 
 - 远程 DSH 页面只通过 URL 查询参数接收非秘密 `clientId`/模式标记。
