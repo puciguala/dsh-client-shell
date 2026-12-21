@@ -456,7 +456,7 @@ async fn connect_host(host_id: String, state: State<'_, BridgeState>) -> Result<
     if state.tasks.lock().await.contains_key(&host_id) {
         return Ok(());
     }
-    let cloned = state.clone();
+    let cloned = state.inner().clone();
     let handle = tokio::spawn(async move {
         connection_loop(cloned, host).await;
     });
