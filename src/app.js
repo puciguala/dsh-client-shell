@@ -3,72 +3,378 @@ import { checkAndInstallUpdate } from './updater.js';
 const tauri = window.__TAURI__ || {};
 const invoke = tauri.core?.invoke || (async () => { throw new Error('Tauri bridge unavailable'); });
 const listen = tauri.event?.listen || (async () => () => {});
-
-const model = { clientId: '', hosts: [], activeHostId: '', status: '', discoveryBusy: false };
 const $ = (id) => document.getElementById(id);
+const model = { hosts: [], discovered: [], ready: false, scanning: false, scanned: false, scanPending: false, scanError: '', mutating: false, hostDialog: null, removeId: null, settings: null };
+const preferences = ['autoStart', 'closeToTray', 'autoCheckUpdates', 'reopenLastHost'];
+const message = (error) => error?.message || String(error);
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hostName = (host) => host.displayName || host.hostName || host.hostId.slice(0, 8);
+const savedHost = (id) => model.hosts.find((host) => host.hostId === id);
+const sourceName = (source) => ({ lan: '局域网', tailscale: 'Tailscale', manual: '手动' }[source] || '已保存');
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+const openedAt = new Intl.DateTimeFormat(document.documentElement.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function setStatus(message, error = false) { model.status = message; $('status').textContent = message; $('status').className = `status ${error ? 'error' : 'muted'}`; }
-function esc(value) { return String(value || '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])); }
-function hostUrl(host) { return `${host.endpoint.replace(/\/$/, '')}/?dshClientId=${encodeURIComponent(model.clientId)}&dshClientMode=client&dshClientName=${encodeURIComponent(host.clientName || '')}&dshClientPlatform=${encodeURIComponent(navigator.platform)}&dshClientVersion=0.1.0`; }
+function feedback(id, text, error = false) {
+  const element = $(id);
+  element.textContent = text;
+  element.classList.toggle('error', error);
+}
+const status = (text, error) => feedback('status', text, error);
+
+function showPage(button) {
+  if (button.hasAttribute('aria-current')) return;
+  const current = $('navigation').querySelector('[aria-current]');
+  $(`page-${current.dataset.page}`).hidden = true;
+  current.removeAttribute('aria-current');
+  const { page } = button.dataset;
+  button.setAttribute('aria-current', 'page');
+  $(`page-${page}`).hidden = false;
+  const heading = $(`heading-${page}`);
+  document.title = `DSH Client — ${heading.textContent}`;
+  $('content').scrollTop = 0;
+  heading.focus();
+}
+
+function routes(endpoints, showPriority = false) {
+  return endpoints.map((ep, i) => `<li>${icon('globe')}<span class="address">${escape(ep.url)}</span><small>${escape(sourceName(ep.source))}${showPriority && i === 0 && endpoints.length > 1 ? ' · 优先' : ''}</small></li>`).join('');
+}
+
+function dismissCardMenus(except) {
+  for (const menu of document.querySelectorAll('.card-menu[open]')) {
+    if (menu !== except) menu.open = false;
+  }
+}
+
+function connectionLabel(host) {
+  if (host.online) return '● 通知在线';
+  if (!host.endpoints?.length) return '缺少地址';
+  return host.lastError ? '● 通知未连接' : '等待连接';
+}
+
+function usageLabel(host) {
+  const date = new Date(Number(host.lastUsedAt) * 1000);
+  return host.lastUsedAt && !Number.isNaN(date.valueOf()) ? `上次打开 · ${openedAt.format(date)}` : '无最近打开记录';
+}
+
+function hostCard(host) {
+  const id = escape(host.hostId);
+  const name = escape(hostName(host));
+  const hasAddress = Boolean(host.endpoints?.length);
+  return `<article class="host-card" data-card="${id}">
+    <div class="card-top"><div class="card-heading"><h3>${name}</h3><span class="badge${host.online ? ' online' : ''}">${connectionLabel(host)}</span></div>
+      <details class="card-menu"><summary aria-label="${name}的连接操作">${icon('more')}</summary><div class="card-menu-content">
+        <button data-action="rename" data-host="${id}">重命名</button><button data-action="remove" data-host="${id}">移除</button>
+      </div></details>
+    </div>
+    <div class="card-meta">${hasAddress ? `<ul class="routes">${routes(host.endpoints, true)}</ul>` : '<p class="field-note">暂无可用地址，请前往「网络发现」。</p>'}
+      <p class="connection-error muted" ${host.lastError ? '' : 'hidden'}>${host.lastError ? `通知连接：${escape(host.lastError)}` : ''}</p>
+    </div>
+    <div class="card-foot"><small>${usageLabel(host)}</small><button class="primary" data-action="open" data-host="${id}" ${hasAddress ? '' : 'disabled'}>打开 DSH →</button></div>
+  </article>`;
+}
+
+function newRoutes(host) {
+  const saved = savedHost(host.hostId);
+  return (host.endpoints || []).filter((ep) => !saved?.endpoints?.some((known) => known.url === ep.url));
+}
+
+function discoveryRow(host) {
+  const saved = savedHost(host.hostId);
+  return `<li class="discovery-row"><span class="list-icon">${icon('server')}</span><div class="discovery-name"><strong>${escape(hostName(saved || host))}</strong><ul class="routes">${routes(newRoutes(host))}</ul></div>
+    <button class="text-button" data-action="discovered" data-host="${escape(host.hostId)}">${saved ? '确认新增地址' : '+ 添加'}</button></li>`;
+}
+
+function renderControls() {
+  const busy = !model.ready || model.scanning || model.mutating;
+  $('discover').disabled = busy;
+  for (const button of $('content').querySelectorAll('[data-action]:not([data-action="open"])')) button.disabled = busy;
+}
 
 function renderHosts() {
-  $('client-id').textContent = model.clientId ? ` · ${model.clientId}` : '';
-  $('host-list').innerHTML = model.hosts.length ? model.hosts.map((host) => `<button class="host-card ${host.hostId === model.activeHostId ? 'active' : ''}" data-host-id="${esc(host.hostId)}"><span class="host-title"><span>${esc(host.hostName || host.hostId.slice(0, 8))}</span><span>${host.online ? '●' : '○'}</span></span><span class="host-meta">${esc(host.hostId)}<br>${esc(host.endpoint || '无地址')}<br>${esc(host.lastError || host.source || '')}</span></button>`).join('') : '<p class="muted">还没有 Host。可刷新发现或手动添加。</p>';
-  document.querySelectorAll('[data-host-id]').forEach((button) => button.addEventListener('click', () => selectHost(button.dataset.hostId)));
+  if (!model.ready) return;
+  const found = model.discovered.filter((host) => newRoutes(host).length);
+  $('saved-count').hidden = false;
+  $('saved-count').textContent = model.hosts.length;
+  $('connections-note').textContent = `已保存 ${model.hosts.length} 个 DSH Web 连接；如需查找新连接，请前往「网络发现」。`;
+  $('saved-hosts').innerHTML = `${model.hosts.map(hostCard).join('')}<button class="add-card" data-action="add">${icon('plus')}添加新连接<small>手动输入 DSH Web 地址</small></button>`;
+  $('found-count').hidden = !model.scanned;
+  $('found-count').textContent = found.length;
+  $('discovered-hosts').hidden = !found.length;
+  $('discovered-hosts').innerHTML = found.map(discoveryRow).join('');
+  $('discovery-note').hidden = !model.scanned && !found.length;
+  renderScanStatus(found.length);
+  renderControls();
 }
 
-function renderTabs() {
-  $('tabs').innerHTML = model.hosts.map((host) => `<button class="tab ${host.hostId === model.activeHostId ? 'active' : ''}" data-tab-id="${esc(host.hostId)}">${esc(host.hostName || host.hostId.slice(0, 8))}</button>`).join('');
-  document.querySelectorAll('[data-tab-id]').forEach((button) => button.addEventListener('click', () => selectHost(button.dataset.tabId)));
+function renderScanStatus(count) {
+  $('scan-spinner').hidden = !model.scanning;
+  feedback('scan-status', model.scanning ? '正在扫描局域网和 Tailscale 中的 DSH Web 服务…'
+    : model.scanError || (model.scanned ? (count ? `找到 ${count} 个可添加或待确认的 Host` : '扫描完成，没有新连接或待确认的地址。') : '等待扫描…'), !model.scanning && Boolean(model.scanError));
 }
 
-function renderFrames() {
-  $('empty').style.display = model.activeHostId ? 'none' : 'block';
-  $('frames').innerHTML = model.hosts.map((host) => `<iframe class="frame" data-frame-id="${esc(host.hostId)}" title="${esc(host.hostName || host.hostId)}" src="${esc(hostUrl(host))}" loading="${host.hostId === model.activeHostId ? 'eager' : 'lazy'}"></iframe>`).join('');
-  document.querySelectorAll('[data-frame-id]').forEach((frame) => { frame.style.display = frame.dataset.frameId === model.activeHostId ? 'block' : 'none'; });
+function applyHostUpdate(payload) {
+  const host = savedHost(payload.hostId);
+  if (!host) return;
+  Object.assign(host, payload);
+  const card = [...$('saved-hosts').children].find((element) => element.dataset.card === host.hostId);
+  if (!card) return;
+  const badge = card.querySelector('.badge');
+  badge.textContent = connectionLabel(host);
+  badge.classList.toggle('online', host.online);
+  const error = card.querySelector('.connection-error');
+  error.hidden = !host.lastError;
+  error.textContent = host.lastError ? `通知连接：${host.lastError}` : '';
+  card.querySelector('.card-foot small').textContent = usageLabel(host);
 }
 
-function render() { renderHosts(); renderTabs(); renderFrames(); }
-
-function selectHost(hostId) { model.activeHostId = hostId; render(); setStatus(`已打开 ${model.hosts.find((host) => host.hostId === hostId)?.hostName || hostId}`); invoke('set_active_host', { host_id: hostId }).catch(() => {}); }
-function openSession(hostId, sessionId) { const host = model.hosts.find((item) => item.hostId === hostId); if (!host) return; selectHost(hostId); const frame = document.querySelector(`[data-frame-id="${CSS.escape(hostId)}"]`); if (frame) frame.src = `${hostUrl(host)}&dshOpenSession=${encodeURIComponent(sessionId)}`; }
-
-async function loadHosts() { model.hosts = await invoke('list_hosts'); if (!model.activeHostId && model.hosts[0]) model.activeHostId = model.hosts[0].hostId; render(); await Promise.all(model.hosts.map((host) => invoke('connect_host', { host_id: host.hostId }).catch(() => {}))); }
-
-async function discover() {
-  if (model.discoveryBusy) return;
-  model.discoveryBusy = true; setStatus('正在发现 Host…');
-  try { const found = await invoke('discover_hosts'); model.hosts = found; if (!model.activeHostId && found[0]) model.activeHostId = found[0].hostId; render(); await Promise.all(found.map((host) => invoke('connect_host', { host_id: host.hostId }).catch(() => {}))); setStatus(`发现完成：${found.length} 个 Host`); }
-  catch (error) { setStatus(`发现失败：${error.message || error}`, true); }
-  finally { model.discoveryBusy = false; }
+function startNotifications() {
+  return Promise.all(model.hosts.filter((host) => host.endpoints?.length).map(({ hostId }) => invoke('connect_host', { hostId }).catch(() => {})));
 }
 
-function openHostDialog() {
-  const dialog = $('host-dialog'); const form = $('host-form'); dialog.showModal();
-  form.onsubmit = async (event) => { event.preventDefault(); const data = new FormData(form); try { const host = await invoke('validate_and_save_host', { expected_host_id: data.get('hostId') || null, endpoint: data.get('endpoint') }); model.hosts = [...model.hosts.filter((item) => item.hostId !== host.hostId), host]; model.activeHostId = host.hostId; dialog.close(); render(); setStatus(`已连接 ${host.hostName}`); await invoke('connect_host', { host_id: host.hostId }); } catch (error) { setStatus(`地址校验失败：${error.message || error}`, true); } };
+function flushScan() {
+  if (model.scanPending) void discover(true);
 }
 
-function openSettings() {
-  const dialog = $('settings-dialog'); const form = $('settings-form'); form.elements.clientName.value = localStorage.getItem('dshClientName') || ''; dialog.showModal();
-  form.onsubmit = async (event) => { event.preventDefault(); localStorage.setItem('dshClientName', form.elements.clientName.value); await invoke('set_client_name', { client_name: form.elements.clientName.value }).catch(() => {}); dialog.close(); model.hosts = model.hosts.map((host) => ({ ...host, clientName: form.elements.clientName.value })); render(); };
+async function discover(automatic = false) {
+  if (!model.ready || model.scanning || model.mutating || model.hostDialog || model.removeId) {
+    model.scanPending ||= automatic;
+    return;
+  }
+  model.scanPending = false;
+  model.scanning = true;
+  renderScanStatus();
+  renderControls();
+  try {
+    const { hosts, discovered } = await invoke('discover_hosts');
+    model.hosts = hosts;
+    model.discovered = discovered;
+    model.scanned = true;
+    model.scanError = '';
+    await startNotifications();
+  } catch (error) { model.scanError = `扫描失败：${message(error)}`; }
+  finally { model.scanning = false; renderHosts(); flushScan(); }
 }
 
-async function handleBridgeEvent(event) {
-  if (!event) return;
-  if (event.type === 'endpoints-updated') { const host = model.hosts.find((item) => item.hostId === event.hostId); if (host && event.lanAddresses?.length) host.endpoint = `http://${event.lanAddresses[0]}:${event.tcpPort || 3081}`; render(); }
-  if (event.type === 'host-updated') { const host = model.hosts.find((item) => item.hostId === event.hostId); if (host) host.hostName = event.hostName; render(); }
-  if (event.type === 'client-updated') return;
-  if (event.type === 'round-finished' || event.type === 'needs-attention') setStatus(`${event.hostName || 'DSH'}：${event.sessionTitle || '会话'} ${event.type === 'needs-attention' ? '需要处理' : '已完成'}`);
+function openHostDialog(mode, host) {
+  const form = $('host-form');
+  const { endpoint, displayName, hostId } = form.elements;
+  const manual = mode === 'add';
+  const rename = mode === 'rename';
+  const existing = host && savedHost(host.hostId);
+  const endpoints = mode === 'discovered' ? newRoutes(host) : [];
+  form.reset();
+  $('host-dialog-title').textContent = rename ? '重命名连接' : manual ? '手动添加连接' : existing ? '确认新增地址' : '添加发现的连接';
+  $('host-dialog-note').textContent = rename ? '显示名称仅在当前客户端有效。留空将恢复主机名称。'
+    : manual ? '请输入局域网或 Tailscale 上的 DSH Web 地址。' : '将下列地址保存到发现的 Host。需要授权时，打开 DSH 后按页面提示操作。';
+  $('endpoint-fields').hidden = endpoint.disabled = rename;
+  endpoint.readOnly = !manual;
+  endpoint.value = endpoints[0]?.url || '';
+  $('manual-pairing').hidden = hostId.disabled = !manual;
+  $('dialog-routes').hidden = endpoints.length <= 1;
+  $('dialog-routes').innerHTML = endpoints.length > 1 ? routes(endpoints) : '';
+  displayName.value = existing?.displayName || '';
+  displayName.placeholder = host ? host.hostName || '使用主机名称' : '例如：办公室 Mac';
+  feedback('host-error', '');
+  model.hostDialog = { mode, hostId: host?.hostId };
+  $('host-dialog').showModal();
+  (manual ? endpoint : displayName).focus();
+}
+
+async function changeHosts(dialog, work) {
+  if (model.mutating || model.scanning) return;
+  model.mutating = true;
+  for (const button of dialog.querySelectorAll('button')) button.disabled = true;
+  renderControls();
+  try { await work(); }
+  finally {
+    model.mutating = false;
+    for (const button of dialog.querySelectorAll('button')) button.disabled = false;
+    renderControls();
+    flushScan();
+  }
+}
+
+async function submitHost(event) {
+  if (event.submitter?.value === 'cancel') return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const dialog = $('host-dialog');
+  const { mode, hostId } = model.hostDialog;
+  const data = new FormData(form);
+  const displayName = data.get('displayName').trim();
+  await changeHosts(dialog, async () => {
+    feedback('host-error', '');
+    try {
+      let savedId = hostId;
+      if (mode === 'add') {
+        const host = await invoke('validate_and_save_host', { endpoint: data.get('endpoint'), expectedHostId: data.get('hostId').trim() || null, displayName: displayName || null });
+        savedId = host.hostId;
+        const index = model.hosts.findIndex((item) => item.hostId === savedId);
+        if (index < 0) model.hosts.push(host);
+        else model.hosts[index] = host;
+      } else if (mode === 'discovered') {
+        model.hosts = await invoke('save_discovered_host', { hostId, displayName: displayName || null });
+        model.discovered = model.discovered.filter((host) => host.hostId !== hostId);
+      } else {
+        model.hosts = await invoke('rename_host', { hostId, displayName });
+      }
+      dialog.close();
+      renderHosts();
+      if (mode !== 'rename') await startNotifications();
+      status(`已保存 ${hostName(savedHost(savedId))}`);
+    } catch (error) { feedback('host-error', `保存失败：${message(error)}`, true); }
+  });
+}
+
+async function hostAction(event) {
+  const button = event.target.closest('[data-action]');
+  if (!button || button.disabled) return;
+  const { host: hostId, action } = button.dataset;
+  if (action === 'open') {
+    button.disabled = true;
+    status('');
+    try { await invoke('open_host', { hostId, sessionId: null }); }
+    catch (error) { status(`打开失败：${message(error)}`, true); }
+    finally { button.disabled = false; }
+    return;
+  }
+  if (action === 'add') return openHostDialog(action);
+  const host = action === 'discovered' ? model.discovered.find((item) => item.hostId === hostId) : savedHost(hostId);
+  if (!host) return;
+  button.closest('details')?.removeAttribute('open');
+  if (action === 'remove') {
+    model.removeId = hostId;
+    $('remove-name').textContent = hostName(host);
+    feedback('remove-error', '');
+    $('remove-dialog').showModal();
+  } else openHostDialog(action, host);
+}
+
+async function removeHost(event) {
+  if (event.submitter?.value === 'cancel') return;
+  event.preventDefault();
+  const dialog = $('remove-dialog');
+  await changeHosts(dialog, async () => {
+    feedback('remove-error', '');
+    try {
+      model.hosts = await invoke('forget_host', { hostId: model.removeId });
+      dialog.close();
+      renderHosts();
+      status('已移除连接');
+    } catch (error) { feedback('remove-error', `移除失败：${message(error)}`, true); }
+  });
+}
+
+function applySettings(settings) {
+  model.settings = settings;
+  const fields = $('settings-form').elements;
+  fields.clientName.value = settings.clientName;
+  fields.clientId.value = settings.clientId;
+  for (const key of preferences) fields[key].checked = settings[key];
+  $('device').hidden = false;
+  $('device-avatar').textContent = Array.from(settings.clientName)[0]?.toUpperCase() || 'D';
+  $('device-name').textContent = $('device-name').title = settings.clientName;
+  const id = settings.clientId;
+  $('device-id').textContent = `设备 ID · ${id.length > 10 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id}`;
+  $('device-id').title = id;
+  $('app-version').textContent = `版本 v${settings.version}`;
+  $('desktop-only').hidden = settings.desktop;
+  $('check-update').hidden = !settings.desktop;
+  $('settings-form').hidden = $('save-settings').hidden = false;
+}
+
+function settingsBusy(busy) {
+  $('save-settings').disabled = busy;
+  const fields = $('settings-form').elements;
+  fields.clientName.disabled = busy;
+  for (const key of preferences) fields[key].disabled = busy || !model.settings?.desktop;
+}
+
+async function loadSettings() {
+  $('retry-settings').hidden = true;
+  feedback('settings-status', '正在读取设置…');
+  try {
+    const settings = await invoke('get_shell_settings');
+    applySettings(settings);
+    settingsBusy(false);
+    feedback('settings-status', '');
+    if (settings.desktop && settings.autoCheckUpdates) void checkUpdates(true);
+  } catch (error) {
+    feedback('settings-status', `读取设置失败：${message(error)}`, true);
+    $('retry-settings').hidden = false;
+  }
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  if ($('save-settings').disabled || !model.settings) return;
+  const fields = event.currentTarget.elements;
+  const settings = { clientName: fields.clientName.value };
+  for (const key of preferences) settings[key] = fields[key].checked;
+  settingsBusy(true);
+  feedback('settings-status', '正在保存设置…');
+  try {
+    applySettings(await invoke('save_shell_settings', { settings }));
+    feedback('settings-status', '设置已保存');
+  } catch (error) { feedback('settings-status', `保存设置失败：${message(error)}`, true); }
+  finally { settingsBusy(false); }
+}
+
+async function checkUpdates(automatic = false) {
+  const button = $('check-update');
+  if (!model.settings?.desktop || button.disabled) return;
+  const report = (text, error) => feedback('update-status', text, error);
+  button.disabled = true;
+  report('正在检查更新…');
+  try {
+    const result = await checkAndInstallUpdate(report);
+    report(automatic && !result.available ? '' : result.message);
+  } catch (error) { report(`更新失败：${message(error)}`, true); }
+  finally { button.disabled = false; }
 }
 
 async function main() {
-  try { model.clientId = await invoke('get_client_id'); } catch (error) { setStatus(`初始化失败：${error.message || error}`, true); return; }
-  await loadHosts();
-  $('discover').addEventListener('click', discover); $('add-host').addEventListener('click', openHostDialog); $('settings').addEventListener('click', openSettings);
-  $('check-update').addEventListener('click', async () => { setStatus('正在检查更新…'); try { const result = await checkAndInstallUpdate((message) => setStatus(message)); setStatus(result.message); } catch (error) { setStatus(`更新失败：${error.message || error}`, true); } });
-  await listen('bridge-event', (event) => handleBridgeEvent(event.payload));
-  if (tauri.notification?.onAction) await tauri.notification.onAction((event) => { const extra = event.notification?.extra || {}; if (extra.hostId && extra.sessionId) openSession(extra.hostId, extra.sessionId); else if (extra.hostId) selectHost(extra.hostId); });
-  window.addEventListener('online', discover); window.addEventListener('offline', () => setStatus('网络已断开，等待恢复…', true)); window.addEventListener('focus', () => invoke('set_presence', { foreground: true, visible: true, active_session_id: null }).catch(() => {})); window.addEventListener('blur', () => invoke('set_presence', { foreground: false, visible: false, active_session_id: null }).catch(() => {}));
-  if (!model.hosts.length) discover(); else setStatus(`已加载 ${model.hosts.length} 个 Host`);
+  document.addEventListener('click', (event) => dismissCardMenus(event.target.closest('.card-menu')), true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const menu = document.querySelector('.card-menu[open]');
+    if (!menu) return;
+    menu.open = false;
+    if (menu.contains(document.activeElement)) menu.querySelector('summary').focus();
+    event.preventDefault();
+  });
+  $('navigation').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-page]');
+    if (button) showPage(button);
+  });
+  $('content').addEventListener('click', hostAction);
+  $('discover').addEventListener('click', () => discover());
+  $('host-form').addEventListener('submit', submitHost);
+  $('remove-form').addEventListener('submit', removeHost);
+  $('settings-form').addEventListener('submit', saveSettings);
+  $('retry-settings').addEventListener('click', loadSettings);
+  $('check-update').addEventListener('click', () => checkUpdates());
+  for (const [id, field] of [['host-dialog', 'hostDialog'], ['remove-dialog', 'removeId']]) {
+    $(id).addEventListener('cancel', (event) => { if (model.mutating) event.preventDefault(); });
+    $(id).addEventListener('close', () => { model[field] = null; flushScan(); });
+  }
+  window.addEventListener('online', () => { status(''); void discover(true); });
+  window.addEventListener('offline', () => status('网络已断开，等待恢复…', true));
+  void loadSettings();
+  try {
+    await Promise.all([
+      listen('workspace-error', ({ payload }) => status(`打开失败：${payload}`, true)),
+      listen('workspace-warning', ({ payload }) => status(payload, true)),
+      listen('notification-error', ({ payload }) => status(payload, true)),
+      listen('host-status', ({ payload }) => applyHostUpdate(payload)),
+      listen('host-used', ({ payload }) => applyHostUpdate(payload)),
+      listen('bridge-event', ({ payload }) => { if (payload.type === 'endpoints-updated') void discover(true); }),
+    ]);
+    model.hosts = await invoke('list_hosts');
+    model.ready = true;
+    status('');
+    renderHosts();
+    await Promise.all([startNotifications(), discover(true)]);
+  } catch (error) { status(`初始化失败：${message(error)}`, true); }
 }
 main();

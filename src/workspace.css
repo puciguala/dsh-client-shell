@@ -1,0 +1,30 @@
+:root { color-scheme: light; font: 12px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; color: #1b1d2b; background: #f2f3f8; }
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+.bar { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 100vh; border-bottom: 1px solid #e9eaf3; user-select: none; }
+.bar > img { flex: none; }
+.mac-titlebar .bar { padding-inline-start: 88px; }
+.mac-titlebar .bar > img { display: none; }
+.mac-titlebar .tabs { align-items: center; }
+.mac-titlebar .tab { height: 28px; border-radius: 8px; border-bottom: 1px solid #e0e2eb; }
+.tabs { display: flex; align-self: stretch; align-items: end; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; gap: 3px; min-width: 0; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab, .picker { border: 1px solid #e0e2eb; border-radius: 8px; color: #495066; background: #fff; font: inherit; cursor: pointer; }
+.tab { display: inline-flex; align-items: center; border-radius: 8px 8px 0 0; border-bottom: 0; min-width: 75px; max-width: 224px; height: 34px; padding-inline-end: 3px; touch-action: none; white-space: nowrap; }
+.tab button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+.tab-main { display: inline-flex; align-items: center; gap: 7px; align-self: stretch; flex: 1 1 auto; min-width: 0; padding: 0 3px 0 10px; }
+.tab-main span { overflow: hidden; text-overflow: ellipsis; }
+.tab-main::before { content: ''; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #8a91a6; }
+.tab:has(.tab-main[aria-selected="true"]) { color: #111827; border-top: 2px solid #1f2937; }
+.tab-main[aria-selected="true"] { font-weight: 700; }
+.tab-main[aria-selected="true"]::before { background: #16a34a; }
+.tab .tab-close { flex: 0 0 22px; height: 22px; padding: 0; font-size: 16px; line-height: 1; }
+.tab .tab-close:hover { background: #e9eaf3; }
+.tab.dragging { opacity: .56; border-style: dashed; cursor: grabbing; }
+.tab.over { box-shadow: inset 3px 0 #1f2937; }
+.picker { flex: 0 0 28px; height: 28px; display: grid; place-items: center; position: relative; }
+.picker select { cursor: pointer; position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; }
+.picker:focus-within, button:focus-visible { outline: 2px solid #394562; outline-offset: -2px; }
+button:disabled { opacity: .45; cursor: default; }
+.picker:has(select:disabled) { opacity: .45; }
+.error { position: absolute; inset: 5px 80px 5px 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #f3b9b9; border-radius: 8px; padding: 7px; background: #fff1f1; color: #8b2222; pointer-events: none; }

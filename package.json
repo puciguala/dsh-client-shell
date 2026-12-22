@@ -7,7 +7,7 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "check": "node --check src/app.js"
+    "check": "node --check src/app.js && node --check src/workspace.js && node --check src/updater.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.2"

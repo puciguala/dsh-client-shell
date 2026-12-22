@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSH Client</title>
+  <link rel="stylesheet" href="workspace.css">
+  <script type="module" src="workspace.js"></script>
+</head>
+<body>
+  <header class="bar" aria-label="DSH 工作区" data-tauri-drag-region>
+    <img src="logo.svg" width="25" height="25" alt="DSH Client">
+    <div class="tabs" id="tabs" role="tablist" aria-label="工作区页签" data-tauri-drag-region></div>
+    <label class="picker" title="打开已保存的连接">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M3 7h8M7 3v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <select id="open" aria-label="打开已保存的连接"></select>
+    </label>
+    <output class="error" id="error" role="status" hidden></output>
+  </header>
+</body>
+</html>

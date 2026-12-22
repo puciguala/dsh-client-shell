@@ -3,47 +3,113 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
-    <title>DSH Client</title>
+    <meta name="color-scheme" content="light" />
+    <title>DSH Client — 连接管理</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main id="app" aria-live="polite">
-      <header class="topbar">
-        <div><strong>DSH Client</strong><span id="client-id" class="muted"></span></div>
-        <div class="toolbar">
-          <button id="discover">刷新发现</button>
-          <button id="add-host">手动添加 Host</button>
-          <button id="check-update">检查更新</button>
-          <button id="settings">设置</button>
+    <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="8" rx="2"/><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 8h.01M7 16h.01"/></symbol>
+      <symbol id="icon-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9 2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2 2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9 2 2 0 1 1 0 4z"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5"/></symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/></symbol>
+      <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"/></symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    </svg>
+    <div id="manager">
+      <aside class="sidebar">
+        <div class="brand"><img src="./logo.svg" width="30" height="30" alt="" />DSH Client</div>
+        <nav id="navigation" aria-label="客户端导航">
+          <button class="nav-item" data-page="connections" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-server"/></svg>连接管理</button>
+          <button class="nav-item" data-page="discovery"><svg class="icon" aria-hidden="true"><use href="#icon-radar"/></svg>网络发现</button>
+          <p class="nav-label">系统</p>
+          <button class="nav-item" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>设置</button>
+        </nav>
+        <div class="sidebar-bottom" id="device" hidden>
+          <div class="device-avatar" id="device-avatar" aria-hidden="true"></div>
+          <div class="device-details"><strong id="device-name"></strong><small id="device-id"></small></div>
         </div>
-      </header>
-      <section class="layout">
-        <aside id="host-list" class="host-list" aria-label="Host 列表"></aside>
-        <section class="content">
-          <div id="status" class="status muted">正在初始化…</div>
-          <div id="empty" class="empty">请选择一个 Host，或刷新发现。</div>
-          <div id="tabs" class="tabs" role="tablist"></div>
-          <div id="frames" class="frames"></div>
+      </aside>
+      <main class="content" id="content">
+        <p id="status" class="feedback" role="status">正在初始化…</p>
+        <section id="page-connections" aria-labelledby="heading-connections">
+          <header class="page-head">
+            <div><h1 id="heading-connections" tabindex="-1">连接管理</h1><p>管理已保存的 DSH Web 地址，打开后进入独立工作区。</p></div>
+            <button class="primary" id="add-host" data-action="add" disabled><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>手动添加</button>
+          </header>
+          <div class="notice"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span id="connections-note">正在读取已保存的连接…</span></div>
+          <h2 class="section-heading">已保存的连接 <span class="count" id="saved-count" hidden></span></h2>
+          <div id="saved-hosts" class="host-grid"></div>
         </section>
-      </section>
-      <dialog id="host-dialog">
-        <form method="dialog" id="host-form">
-          <h2>添加 Host 地址</h2>
-          <label>已有 Host ID（可选）<input name="hostId" placeholder="UUID" /></label>
-          <label>地址<input name="endpoint" placeholder="http://192.168.1.20:3081" required /></label>
-          <div class="dialog-actions"><button value="cancel">取消</button><button value="default">验证并保存</button></div>
-        </form>
-      </dialog>
-      <dialog id="settings-dialog">
-        <form method="dialog" id="settings-form">
-          <h2>Client 设置</h2>
-          <label>Client 名称<input name="clientName" placeholder="设备名" /></label>
-          <p class="muted">Client ID 由外壳生成并持久化，Host 侧保存通知凭据。</p>
-          <div class="dialog-actions"><button value="cancel">关闭</button><button value="default">保存</button></div>
-        </form>
-      </dialog>
-    </main>
+        <section id="page-discovery" aria-labelledby="heading-discovery" hidden>
+          <header class="page-head">
+            <div><h1 id="heading-discovery" tabindex="-1">网络发现</h1><p>发现局域网和 Tailscale 中可连接的 DSH Web 服务。</p></div>
+            <button class="primary" id="discover" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>重新扫描</button>
+          </header>
+          <div class="scan-bar" role="status"><span class="spinner" id="scan-spinner" hidden aria-hidden="true"></span><span id="scan-status">等待扫描…</span></div>
+          <h2 class="section-heading">发现的 DSH Web <span class="count" id="found-count" hidden></span></h2>
+          <ul id="discovered-hosts" class="discovery-list" hidden></ul>
+          <p id="discovery-note" class="foot-note" hidden>已确认的地址可在「连接管理」中查看。同一 Host 的地址会合并，打开时优先使用局域网。</p>
+        </section>
+        <section id="page-settings" aria-labelledby="heading-settings" hidden>
+          <header class="page-head">
+            <div><h1 id="heading-settings" tabindex="-1">设置</h1><p>客户端身份与偏好设置。</p></div>
+            <button class="primary" type="submit" id="save-settings" form="settings-form" hidden>保存设置</button>
+          </header>
+          <p id="settings-status" class="feedback" role="status">正在读取设置…</p>
+          <button id="retry-settings" hidden>重新读取</button>
+          <form id="settings-form" hidden>
+            <h2 class="section-heading">客户端信息</h2>
+            <div class="settings-block settings-fields">
+              <label class="field">设备名称<input name="clientName" placeholder="例如：办公室 Mac" maxlength="128" /></label>
+              <label class="field">设备 ID<input name="clientId" readonly /></label>
+            </div>
+            <h2 class="section-heading">通用</h2>
+            <div class="settings-block">
+              <label class="toggle-row"><span><strong>开机自启</strong><small>登录系统后自动启动 DSH Client</small></span><input type="checkbox" role="switch" name="autoStart" /></label>
+              <label class="toggle-row"><span><strong>关闭时最小化到托盘</strong><small>点击关闭按钮时隐藏到系统托盘而非退出</small></span><input type="checkbox" role="switch" name="closeToTray" /></label>
+              <label class="toggle-row"><span><strong>自动检查更新</strong><small>启动时检查新版本</small></span><input type="checkbox" role="switch" name="autoCheckUpdates" /></label>
+            </div>
+            <h2 class="section-heading">连接偏好</h2>
+            <div class="settings-block">
+              <label class="toggle-row"><span><strong>启动时自动连接上次使用的 DSH</strong><small>打开客户端时恢复上次工作区</small></span><input type="checkbox" role="switch" name="reopenLastHost" /></label>
+            </div>
+            <p id="desktop-only" class="field-note" hidden>上述开关和自动更新仅在桌面端可用。</p>
+            <h2 class="section-heading">关于</h2>
+            <div class="settings-block about-row"><div><strong>DSH Client</strong><small id="app-version"></small></div><button class="text-button" type="button" id="check-update">检查更新</button></div>
+            <p id="update-status" class="feedback" role="status"></p>
+          </form>
+        </section>
+      </main>
+    </div>
+    <dialog id="host-dialog" aria-labelledby="host-dialog-title" aria-describedby="host-dialog-note">
+      <form method="dialog" id="host-form">
+        <h2 id="host-dialog-title">手动添加连接</h2>
+        <p id="host-dialog-note" class="muted"></p>
+        <label class="field">显示名称（可选）<input name="displayName" placeholder="例如：办公室 Mac" maxlength="128" /></label>
+        <div id="endpoint-fields">
+          <label class="field">DSH Web 地址<input name="endpoint" inputmode="url" spellcheck="false" placeholder="http://192.168.1.20:3081" required /></label>
+          <ul id="dialog-routes" class="routes" hidden></ul>
+          <div id="manual-pairing">
+            <label class="field">预期 Host ID（可选）<input name="hostId" spellcheck="false" placeholder="已有 Host 的 UUID" /></label>
+            <p class="field-note">如果地址要求配对，请填写主机「桥接管理」中的 Host ID。</p>
+          </div>
+        </div>
+        <p id="host-error" class="feedback error" role="alert"></p>
+        <div class="dialog-actions"><button value="cancel" formnovalidate>取消</button><button class="primary" value="save">保存连接</button></div>
+      </form>
+    </dialog>
+    <dialog id="remove-dialog" aria-labelledby="remove-title">
+      <form method="dialog" id="remove-form">
+        <h2 id="remove-title">移除连接？</h2>
+        <p>只会从此客户端移除 <strong id="remove-name"></strong>，不会删除主机上的数据。</p>
+        <p id="remove-error" class="feedback error" role="alert"></p>
+        <div class="dialog-actions"><button value="cancel" autofocus>取消</button><button value="remove">移除</button></div>
+      </form>
+    </dialog>
     <script type="module" src="./app.js"></script>
   </body>
 </html>
