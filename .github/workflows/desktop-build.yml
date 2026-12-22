@@ -1,0 +1,85 @@
+name: Desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Intel
+            runner: macos-15-intel
+            platform: mac
+            arch: x64
+            artifact: dsh-client-x86_64-apple-darwin
+          - name: macOS Apple Silicon
+            runner: macos-15
+            platform: mac
+            arch: arm64
+            artifact: dsh-client-aarch64-apple-darwin
+          - name: Windows x64
+            runner: windows-latest
+            platform: win
+            arch: x64
+            artifact: dsh-client-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check native runner architecture
+        run: node -e "require('node:assert/strict').equal(process.arch, '${{ matrix.arch }}')"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify source and manifest generator
+        run: npm run check
+
+      - name: Build Electron package and Rust sidecar
+        env:
+          DSH_RELEASE_BUILD: ${{ inputs.release && '1' || '0' }}
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+        run: npm run build
+
+      - name: Upload macOS disk image
+        if: matrix.platform == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-${{ inputs.release && 'release' || 'test' }}-${{ github.run_number }}
+          path: dist/desktop/DSH-Client-*-mac-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload macOS updater ZIP
+        if: matrix.platform == 'mac' && inputs.release
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-update-${{ github.run_number }}
+          path: dist/desktop/DSH-Client-*-mac-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Windows installer
+        if: matrix.platform == 'win'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-${{ inputs.release && 'release' || 'test' }}-${{ github.run_number }}
+          path: dist/desktop/DSH-Client-*-win-x64.exe
+          if-no-files-found: error
+          retention-days: 14

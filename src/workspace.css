@@ -7,6 +7,8 @@ body { margin: 0; overflow: hidden; }
 .mac-titlebar .bar > img { display: none; }
 .mac-titlebar .tabs { align-items: center; }
 .mac-titlebar .tab { height: 28px; border-radius: 8px; border-bottom: 1px solid #e0e2eb; }
+.mac-titlebar .bar { -webkit-app-region: drag; }
+.mac-titlebar :is(.tabs, .picker) { -webkit-app-region: no-drag; }
 .tabs { display: flex; align-self: stretch; align-items: end; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; gap: 3px; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab, .picker { border: 1px solid #e0e2eb; border-radius: 8px; color: #495066; background: #fff; font: inherit; cursor: pointer; }

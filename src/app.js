@@ -1,8 +1,8 @@
 import { checkAndInstallUpdate } from './updater.js';
 
-const tauri = window.__TAURI__ || {};
-const invoke = tauri.core?.invoke || (async () => { throw new Error('Tauri bridge unavailable'); });
-const listen = tauri.event?.listen || (async () => () => {});
+const platform = window.__DSH_DESKTOP__ ?? window.__DSH_MOBILE__ ?? {};
+const invoke = platform.core?.invoke || (async () => { throw new Error('本机连接服务不可用'); });
+const listen = platform.event?.listen || (async () => () => {});
 const $ = (id) => document.getElementById(id);
 const model = { hosts: [], discovered: [], ready: false, scanning: false, scanned: false, scanPending: false, scanError: '', tailscale: null, mutating: false, hostDialog: null, removeId: null, settings: null };
 const preferences = ['autoStart', 'closeToTray', 'autoCheckUpdates', 'reopenLastHost'];

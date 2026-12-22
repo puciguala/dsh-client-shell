@@ -1,6 +1,9 @@
 node_modules/
 target/
 dist/
+.gradle/
+android/**/build/
+android/local.properties
 .DS_Store
 *.log
 .tauri/

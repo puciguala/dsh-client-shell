@@ -1,4 +1,4 @@
-const { core, event } = window.__TAURI__;
+const { core, event } = window.__DSH_DESKTOP__;
 document.documentElement.classList.toggle('mac-titlebar', window.__DSH_MAC_TITLEBAR__ === true);
 const tabs = document.getElementById('tabs');
 const open = document.getElementById('open');

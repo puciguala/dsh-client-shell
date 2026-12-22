@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-bash scripts/prepare-android.sh
+sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to the Android SDK}}
+ndk=${NDK_HOME:-"$sdk/ndk/28.0.13004108"}
+tools="$sdk/build-tools/36.0.0"
 
-# Keep Gradle's installable debug signature, but not the bulky Rust debug payload.
-export CARGO_PROFILE_DEV_DEBUG=0
-export CARGO_PROFILE_DEV_STRIP=symbols
-export CARGO_PROFILE_DEV_OPT_LEVEL=s
-npm run tauri android build -- --ci --debug --target aarch64 --apk --split-per-abi
+gradle -p android :app:assembleDebug
 
-# Verify the exact flavor built above, ignoring any old APKs in the Gradle tree.
-apk=src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+# Verify the exact build above, ignoring any other APKs in the Gradle tree.
+apk=android/app/build/outputs/apk/debug/app-debug.apk
 if [[ ! -f "$apk" ]]; then
   echo "Missing Android debug APK: $apk" >&2
   exit 1
 fi
-python3 - "$apk" "${NDK_HOME:?}/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64/bin/llvm-readelf" <<'PY'
+python3 - "$apk" "$ndk/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64/bin/llvm-readelf" <<'PY'
 import pathlib
 import re
 import shutil
@@ -31,7 +29,7 @@ with zipfile.ZipFile(apk) as archive:
     abis = {entry.filename.split("/")[1] for entry in libs}
     if abis != {"arm64-v8a"}:
         raise SystemExit(f"Expected only arm64-v8a, got {sorted(abis)}")
-    library = "lib/arm64-v8a/libdsh_client_shell_lib.so"
+    library = "lib/arm64-v8a/libdsh_shell_core.so"
     if library not in archive.namelist():
         raise SystemExit("Missing DSH Client native library")
     with tempfile.NamedTemporaryFile() as elf, archive.open(library) as source:
@@ -43,6 +41,12 @@ with zipfile.ZipFile(apk) as archive:
     print(f"APK: {apk.stat().st_size} bytes; native libraries: {sum(entry.file_size for entry in libs)} bytes (uncompressed)")
 PY
 
-"${ANDROID_HOME:?}/build-tools/36.0.0/apksigner" verify "$apk"
+"$tools/apksigner" verify "$apk"
+version=$(node -p "require('./package.json').version")
+metadata=$("$tools/aapt" dump badging "$apk")
+if [[ "$metadata" != "package: name='local.dsh.client' "*" versionName='$version'"* ]]; then
+  echo "APK package name or version does not match local.dsh.client $version" >&2
+  exit 1
+fi
 mkdir -p dist/android
 cp "$apk" dist/android/DSH-Client-arm64-v8a-debug.apk
