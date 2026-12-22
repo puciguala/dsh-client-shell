@@ -71,7 +71,7 @@
             <div class="settings-block">
               <label class="toggle-row"><span><strong>开机自启</strong><small>登录系统后自动启动 DSH Client</small></span><input type="checkbox" role="switch" name="autoStart" /></label>
               <label class="toggle-row"><span><strong>关闭时最小化到托盘</strong><small>点击关闭按钮时隐藏到系统托盘而非退出</small></span><input type="checkbox" role="switch" name="closeToTray" /></label>
-              <label class="toggle-row"><span><strong>自动检查更新</strong><small>启动时检查新版本</small></span><input type="checkbox" role="switch" name="autoCheckUpdates" /></label>
+              <label class="toggle-row" id="auto-update-row" hidden><span><strong>自动检查更新</strong><small>启动时检查新版本</small></span><input type="checkbox" role="switch" name="autoCheckUpdates" /></label>
             </div>
             <h2 class="section-heading">连接偏好</h2>
             <div class="settings-block">
@@ -79,7 +79,7 @@
             </div>
             <p id="desktop-only" class="field-note" hidden>上述开关和自动更新仅在桌面端可用。</p>
             <h2 class="section-heading">关于</h2>
-            <div class="settings-block about-row"><div><strong>DSH Client</strong><small id="app-version"></small></div><button class="text-button" type="button" id="check-update">检查更新</button></div>
+            <div class="settings-block about-row"><div><strong>DSH Client</strong><small id="app-version"></small></div><button class="text-button" type="button" id="check-update" hidden>检查更新</button></div>
             <p id="update-status" class="feedback" role="status"></p>
           </form>
         </section>

@@ -898,8 +898,10 @@ pub fn run() {
         .setup(|app| {
             app.manage(BridgeState::new(app.handle().clone()));
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            if settings::updates_available(app.config()) {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             workspace::setup(app.handle());
             #[cfg(desktop)]
             settings::setup(app.handle());

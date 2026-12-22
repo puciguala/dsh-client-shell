@@ -29,7 +29,17 @@ pub(super) struct SettingsInput {
     reopen_last_host: bool,
 }
 
+pub(super) fn updates_available(config: &tauri::Config) -> bool {
+    cfg!(desktop)
+        && config
+            .plugins
+            .0
+            .get("updater")
+            .is_some_and(|value| !value.is_null())
+}
+
 fn settings_view(state: &BridgeState, store: &super::Persisted, auto_start: bool) -> Value {
+    let updates_available = updates_available(state.app.config());
     #[cfg(desktop)]
     let tray_available = state.app.tray_by_id(TRAY_ID).is_some();
     #[cfg(mobile)]
@@ -43,7 +53,8 @@ fn settings_view(state: &BridgeState, store: &super::Persisted, auto_start: bool
         "clientName": store.client_name,
         "autoStart": auto_start,
         "closeToTray": tray_available && store.preferences.close_to_tray,
-        "autoCheckUpdates": cfg!(desktop) && store.preferences.auto_check_updates,
+        "autoCheckUpdates": updates_available && store.preferences.auto_check_updates,
+        "updatesAvailable": updates_available,
         "reopenLastHost": cfg!(desktop) && store.preferences.reopen_last_host,
         "desktop": cfg!(desktop),
         "version": state.app.package_info().version.to_string(),
@@ -124,7 +135,11 @@ pub(super) async fn save_shell_settings(
         }
         next.preferences = Preferences {
             close_to_tray: settings.close_to_tray,
-            auto_check_updates: settings.auto_check_updates,
+            auto_check_updates: if updates_available(state.app.config()) {
+                settings.auto_check_updates
+            } else {
+                store.preferences.auto_check_updates
+            },
             reopen_last_host: settings.reopen_last_host,
         };
         let previous = autostart_enabled(&state.app)?;
@@ -227,4 +242,20 @@ pub(super) fn setup(app: &AppHandle) {
             super::workspace::resume(&app, host_id);
         }
     });
+}
+
+#[cfg(all(test, desktop))]
+#[test]
+fn only_configured_desktop_builds_enable_updates() {
+    let mut config = tauri::Config::default();
+    assert!(!updates_available(&config));
+    config.plugins.0.insert("updater".into(), Value::Null);
+    assert!(!updates_available(&config));
+    config
+        .plugins
+        .0
+        .insert("updater".into(), json!({ "pubkey": "test-key" }));
+    assert!(updates_available(&config));
+    config.plugins.0.remove("updater");
+    assert!(!updates_available(&config));
 }

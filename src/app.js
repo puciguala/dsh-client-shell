@@ -279,7 +279,7 @@ function applySettings(settings) {
   $('device-id').title = id;
   $('app-version').textContent = `版本 v${settings.version}`;
   $('desktop-only').hidden = settings.desktop;
-  $('check-update').hidden = !settings.desktop;
+  $('auto-update-row').hidden = $('check-update').hidden = !settings.updatesAvailable;
   $('settings-form').hidden = $('save-settings').hidden = false;
 }
 
@@ -298,7 +298,7 @@ async function loadSettings() {
     applySettings(settings);
     settingsBusy(false);
     feedback('settings-status', '');
-    if (settings.desktop && settings.autoCheckUpdates) void checkUpdates(true);
+    if (settings.autoCheckUpdates) void checkUpdates(true);
   } catch (error) {
     feedback('settings-status', `读取设置失败：${message(error)}`, true);
     $('retry-settings').hidden = false;
@@ -322,7 +322,7 @@ async function saveSettings(event) {
 
 async function checkUpdates(automatic = false) {
   const button = $('check-update');
-  if (!model.settings?.desktop || button.disabled) return;
+  if (!model.settings?.updatesAvailable || button.disabled) return;
   const report = (text, error) => feedback('update-status', text, error);
   button.disabled = true;
   report('正在检查更新…');
