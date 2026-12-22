@@ -1,6 +1,6 @@
 [package]
 name = "dsh-client-shell"
-version = "1.0.1"
+version = "1.0.0"
 description = "Cross-platform Tauri shell for DSH Clients"
 authors = ["DSH"]
 edition = "2021"
