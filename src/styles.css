@@ -64,6 +64,7 @@ button:disabled { opacity: .55; cursor: default; }
 .page-head h1 { font-size: 23px; font-weight: 800; letter-spacing: -.3px; }
 .page-head p { margin-top: 6px; color: var(--muted); font-size: 13px; }
 .page-head .icon { font-size: 15px; }
+.page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .notice, .scan-bar { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 10px 14px; border: 1px solid var(--primary-line); border-radius: 10px; background: var(--primary-soft); font-size: 12px; }
 .notice .icon { font-size: 15px; }
 .feedback { margin: 12px 0; color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }

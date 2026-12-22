@@ -46,10 +46,14 @@
         </section>
         <section id="page-discovery" aria-labelledby="heading-discovery" hidden>
           <header class="page-head">
-            <div><h1 id="heading-discovery" tabindex="-1">网络发现</h1><p>发现局域网和 Tailscale 中可连接的 DSH Web 服务。</p></div>
-            <button class="primary" id="discover" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>重新扫描</button>
+            <div><h1 id="heading-discovery" tabindex="-1">网络发现</h1><p>查找可以连接的 DSH Web 服务。</p></div>
+            <div class="page-actions">
+              <button class="text-button" data-action="add" disabled><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>手动添加</button>
+              <button class="primary" id="discover" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>重新扫描</button>
+            </div>
           </header>
           <div class="scan-bar" role="status"><span class="spinner" id="scan-spinner" hidden aria-hidden="true"></span><span id="scan-status">等待扫描…</span></div>
+          <p id="tailscale-note" class="foot-note" role="status" hidden></p>
           <h2 class="section-heading">发现的 DSH Web <span class="count" id="found-count" hidden></span></h2>
           <ul id="discovered-hosts" class="discovery-list" hidden></ul>
           <p id="discovery-note" class="foot-note" hidden>已确认的地址可在「连接管理」中查看。同一 Host 的地址会合并，打开时优先使用局域网。</p>

@@ -4,7 +4,7 @@ const tauri = window.__TAURI__ || {};
 const invoke = tauri.core?.invoke || (async () => { throw new Error('Tauri bridge unavailable'); });
 const listen = tauri.event?.listen || (async () => () => {});
 const $ = (id) => document.getElementById(id);
-const model = { hosts: [], discovered: [], ready: false, scanning: false, scanned: false, scanPending: false, scanError: '', mutating: false, hostDialog: null, removeId: null, settings: null };
+const model = { hosts: [], discovered: [], ready: false, scanning: false, scanned: false, scanPending: false, scanError: '', tailscale: null, mutating: false, hostDialog: null, removeId: null, settings: null };
 const preferences = ['autoStart', 'closeToTray', 'autoCheckUpdates', 'reopenLastHost'];
 const message = (error) => error?.message || String(error);
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,8 +108,15 @@ function renderHosts() {
 
 function renderScanStatus(count) {
   $('scan-spinner').hidden = !model.scanning;
-  feedback('scan-status', model.scanning ? '正在扫描局域网和 Tailscale 中的 DSH Web 服务…'
+  feedback('scan-status', model.scanning ? '正在扫描 DSH Web 服务…'
     : model.scanError || (model.scanned ? (count ? `找到 ${count} 个可添加或待确认的 Host` : '扫描完成，没有新连接或待确认的地址。') : '等待扫描…'), !model.scanning && Boolean(model.scanError));
+  const note = $('tailscale-note');
+  note.textContent = ({
+    presetUnavailable: '移动端无法列出所有 Tailscale 设备。要自动发现一台主机，请在 Tailscale 中将该设备命名为 dsh，并在手机启用 Tailscale DNS；其他主机可手动添加。',
+    presetScanned: '已探测 Tailscale 设备 dsh；其他尾网主机可手动添加。',
+    unavailable: '未从本机 Tailscale 获取到可扫描的 IPv4 节点。本次仅扫描局域网；也可以手动添加地址。',
+  })[model.tailscale] || '';
+  note.hidden = !note.textContent;
 }
 
 function applyHostUpdate(payload) {
@@ -145,9 +152,10 @@ async function discover(automatic = false) {
   renderScanStatus();
   renderControls();
   try {
-    const { hosts, discovered } = await invoke('discover_hosts');
+    const { hosts, discovered, tailscale } = await invoke('discover_hosts');
     model.hosts = hosts;
     model.discovered = discovered;
+    model.tailscale = tailscale;
     model.scanned = true;
     model.scanError = '';
     await startNotifications();

@@ -17,6 +17,7 @@ use uuid::Uuid;
 const DISCOVERY_PORT: u16 = 3082;
 const HTTP_PORT: u16 = 3081;
 const MAX_REPLY: usize = 8192;
+const MOBILE_TAILSCALE_NAME: &str = "dsh";
 pub(super) const PROTOCOL_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -149,10 +150,30 @@ fn tailscale_ipv4s(status: &Value) -> Vec<Ipv4Addr> {
         .filter_map(|node| node["TailscaleIPs"].as_array())
         .flatten()
         .filter_map(|ip| ip.as_str()?.parse::<Ipv4Addr>().ok())
-        .filter(|ip| ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 0x40)
+        .filter(is_tailscale_ipv4)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+
+fn is_tailscale_ipv4(ip: &Ipv4Addr) -> bool {
+    let [first, second, ..] = ip.octets();
+    first == 100 && second & 0xc0 == 0x40
+}
+
+async fn mobile_tailscale_node() -> Option<Ipv4Addr> {
+    // ponytail: one conventional MagicDNS name; a tailnet-wide list needs an authorized directory.
+    timeout(
+        Duration::from_secs(2),
+        tokio::net::lookup_host((MOBILE_TAILSCALE_NAME, HTTP_PORT)),
+    )
+    .await
+    .ok()?
+    .ok()?
+    .find_map(|addr| match addr {
+        SocketAddr::V4(addr) if is_tailscale_ipv4(addr.ip()) => Some(*addr.ip()),
+        _ => None,
+    })
 }
 
 async fn tailscale_nodes() -> Vec<Ipv4Addr> {
@@ -182,6 +203,15 @@ async fn tailscale_nodes() -> Vec<Ipv4Addr> {
 }
 
 pub(super) type Candidate = (Discovery, String, &'static str);
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum TailscaleScan {
+    PresetUnavailable,
+    PresetScanned,
+    Unavailable,
+    Scanned,
+}
 
 fn own_lan_ipv4() -> Option<Ipv4Addr> {
     // UDP connect selects a source address without sending a packet.
@@ -225,8 +255,8 @@ async fn scan_lan(client: &Client) -> (Vec<Candidate>, Vec<Candidate>) {
     (verified, pending)
 }
 
-async fn scan_tailscale(client: &Client) -> (Vec<Candidate>, Vec<Candidate>) {
-    let mut probes = stream::iter(tailscale_nodes().await)
+async fn scan_tailscale(client: &Client, nodes: Vec<Ipv4Addr>) -> (Vec<Candidate>, Vec<Candidate>) {
+    let mut probes = stream::iter(nodes)
         .map(|ip| async move {
             let base = format!("http://{ip}:{HTTP_PORT}");
             (ip, probe(client, &base).await, base)
@@ -249,6 +279,22 @@ async fn scan_tailscale(client: &Client) -> (Vec<Candidate>, Vec<Candidate>) {
     (verified, pending)
 }
 
+async fn scan_tailnet(client: &Client) -> (Vec<Candidate>, Vec<Candidate>, TailscaleScan) {
+    let nodes = if cfg!(mobile) {
+        mobile_tailscale_node().await.into_iter().collect()
+    } else {
+        tailscale_nodes().await
+    };
+    let status = match (cfg!(mobile), nodes.is_empty()) {
+        (true, true) => TailscaleScan::PresetUnavailable,
+        (true, false) => TailscaleScan::PresetScanned,
+        (false, true) => TailscaleScan::Unavailable,
+        (false, false) => TailscaleScan::Scanned,
+    };
+    let (verified, pending) = scan_tailscale(client, nodes).await;
+    (verified, pending, status)
+}
+
 pub(super) fn discovery_client() -> Result<Client, String> {
     Client::builder()
         .no_proxy()
@@ -257,13 +303,13 @@ pub(super) fn discovery_client() -> Result<Client, String> {
         .map_err(|error| error.to_string())
 }
 
-pub(super) async fn scan() -> Result<(Vec<Candidate>, Vec<Candidate>), String> {
+pub(super) async fn scan() -> Result<(Vec<Candidate>, Vec<Candidate>, TailscaleScan), String> {
     let client = discovery_client()?;
-    let ((mut verified, mut pending), (tail_verified, tail_pending)) =
-        tokio::join!(scan_lan(&client), scan_tailscale(&client));
+    let ((mut verified, mut pending), (tail_verified, tail_pending, tailscale)) =
+        tokio::join!(scan_lan(&client), scan_tailnet(&client));
     verified.extend(tail_verified);
     pending.extend(tail_pending);
-    Ok((verified, pending))
+    Ok((verified, pending, tailscale))
 }
 
 #[cfg(test)]
@@ -293,6 +339,15 @@ mod tests {
         assert!(tailscale_ipv4s(&status).is_empty());
     }
 
+    #[test]
+    fn magic_dns_probe_is_limited_to_tailscale_ipv4_range() {
+        assert!(!is_tailscale_ipv4(&Ipv4Addr::new(100, 63, 255, 255)));
+        assert!(is_tailscale_ipv4(&Ipv4Addr::new(100, 64, 0, 0)));
+        assert!(is_tailscale_ipv4(&Ipv4Addr::new(100, 127, 255, 255)));
+        assert!(!is_tailscale_ipv4(&Ipv4Addr::new(100, 128, 0, 0)));
+        assert!(!is_tailscale_ipv4(&Ipv4Addr::new(192, 168, 1, 1)));
+    }
+
     #[tokio::test]
     #[ignore = "requires a local DSH bridge and Tailscale"]
     async fn live_local_discovery() {
@@ -303,7 +358,8 @@ mod tests {
             .unwrap();
         let lan_base = format!("http://{lan_ip}:{HTTP_PORT}");
         let tail_base = format!("http://{tail_ip}:{HTTP_PORT}");
-        let (verified, pending) = scan().await.unwrap();
+        let (verified, pending, tailscale) = scan().await.unwrap();
+        assert!(matches!(tailscale, TailscaleScan::Scanned));
         let (local, _, _) = verified
             .iter()
             .find(|(_, url, source)| *source == "tailscale" && *url == tail_base)

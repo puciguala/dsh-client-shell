@@ -1,6 +1,6 @@
 {
   "name": "dsh-client-shell",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Cross-platform Tauri shell for named DSH Clients and multiple Hosts.",
   "scripts": {

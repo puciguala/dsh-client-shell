@@ -456,11 +456,12 @@ fn manual_record(
 struct DiscoveryResult {
     hosts: Vec<HostRecord>,
     discovered: Vec<HostRecord>,
+    tailscale: discovery::TailscaleScan,
 }
 
 #[tauri::command]
 async fn discover_hosts(state: State<'_, BridgeState>) -> Result<DiscoveryResult, String> {
-    let (verified, pending) = discovery::scan().await?;
+    let (verified, pending, tailscale) = discovery::scan().await?;
     let confirmed_lan: HashSet<_> = verified
         .iter()
         .flat_map(|(host, _, _)| {
@@ -518,6 +519,7 @@ async fn discover_hosts(state: State<'_, BridgeState>) -> Result<DiscoveryResult
     Ok(DiscoveryResult {
         hosts,
         discovered: found,
+        tailscale,
     })
 }
 

@@ -4,7 +4,7 @@
 
 - 在 macOS Runner 分别构建 Intel (`x86_64`) 和 Apple Silicon (`aarch64`) 两个 `.dmg`；
 - 在 Windows Runner 构建 `.exe` / `.msi`；
-- 在 Ubuntu Runner 安装 Android SDK/NDK，构建内部使用的 debug APK，并上传到同一个 Release。
+- 在 Ubuntu Runner 安装 Android SDK/NDK，构建内部使用的 ARM64 debug APK，并上传到同一个 Release。
 
 ## 只构建测试包，不发 Release
 
@@ -70,23 +70,23 @@ npm run tauri signer generate -w ~/.tauri/dsh-client.key
 
 ### 4. 发布版本
 
-修改 [package.json](package.json) 和 [tauri.conf.json](src-tauri/tauri.conf.json) 的版本号，然后：
+同步 [package.json](package.json)、[package-lock.json](package-lock.json)、[Cargo.toml](src-tauri/Cargo.toml) 和 [tauri.conf.json](src-tauri/tauri.conf.json) 的版本号并提交，然后只推送本次发布的标签：
 
 ```bash
-git add package.json src-tauri/tauri.conf.json
-git commit -m "发布 v0.1.1"
-git tag v0.1.1
-git push origin main --tags
+git tag v1.0.1
+git push origin main refs/tags/v1.0.1
 ```
 
-工作流完成后，Release 中会出现 macOS、Windows 和 Android debug APK。桌面端使用 `检查更新` 按钮读取 `latest.json`，校验更新签名后下载、安装并重启。
+正式标签必须与 Tauri 的应用版本一致，例如 `version: "1.0.1"` 对应 `v1.0.1`。正式桌面构建会开启 `bundle.createUpdaterArtifacts`，由 Tauri 对更新包签名，再由 `tauri-action` 把更新载荷、签名文件和 `latest.json` 上传到 Release。桌面端使用 `检查更新` 读取清单，并校验签名后下载、安装和重启。测试工作流仍不需要更新签名密钥，也不会生成更新清单。
 
 正式 Release 可能额外包含 `.app.tar.gz`、`.msi` 和 updater 签名文件。`.app.tar.gz` 是 Tauri updater 的桌面更新载荷，不是给用户手动安装的主包；手动安装优先使用 macOS `.dmg` 和 Windows NSIS `.exe`。
 
 ## Android 说明
 
-官方 Tauri updater 不支持 Android。因此 Android 版本会作为 debug APK 上传到 GitHub Release，由内部用户下载并覆盖安装。Gradle debug keystore 由 GitHub Runner 自动处理，不需要配置正式发布签名。
+官方 Tauri updater 不支持 Android。因此 Android 版本会作为内部 debug APK 上传到 GitHub Release。测试和发布均只打包手机常用的 `arm64-v8a` ABI，优化并剥离 Rust 调试符号，使用项目品牌图标；构建日志会列出 APK 实际大小和未压缩的原生库大小。
+
+Gradle debug keystore 由 GitHub Runner 自动处理，不需要配置正式发布签名，但不同 Runner 生成的签名不一定相同。只有签名一致才能覆盖安装；签名不匹配时应获取同签名的 APK，卸载旧版本重新安装会丢失本地配置。
 
 ## 私有仓库说明
 
-如果 GitHub Repository 是私有的，桌面应用不能把 GitHub Token 内置进客户端。私有 Release 的更新下载需要额外的内部下载代理或公开 Release；否则 `latest.json` 可以访问但安装包下载会被 GitHub 拒绝。
+匿名桌面客户端必须能访问 `latest.json` 和其中的安装包 URL。私有仓库的 Release 不能用默认 GitHub 地址直接自动更新，需要独立的公开分发地址或受控更新服务；不要把 GitHub Token 内置进客户端。排查更新错误时，先在未登录环境确认 `releases/latest/download/latest.json` 能下载有效 JSON，而不是 404。

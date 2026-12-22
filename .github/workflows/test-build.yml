@@ -71,7 +71,7 @@ jobs:
           retention-days: 14
 
   android:
-    name: Test build Android debug APK
+    name: Test build Android arm64 debug APK
     if: inputs.build_android
     runs-on: ubuntu-latest
     steps:
@@ -90,34 +90,37 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
+          cmdline-tools-version: '17093898'
           packages: platform-tools
 
       - name: Install Android SDK components
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.0.13004108"
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.0.13004108"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.0.13004108" >> "$GITHUB_ENV"
 
       - name: Set up Rust Android target
         run: rustup target add aarch64-linux-android
 
       - name: Initialize Android project
-        run: npm run tauri android init
+        run: npm run tauri android init -- --ci --skip-targets-install
 
       - name: Disable updater for private test package
         run: |
           node -e "const fs=require('fs'); const path='src-tauri/tauri.conf.json'; const config=JSON.parse(fs.readFileSync(path,'utf8')); delete config.plugins?.updater; fs.writeFileSync(path, JSON.stringify(config,null,2)+'\n');"
 
-      - name: Build Android debug APK
-        run: npm run tauri android build -- --debug
+      - name: Build and verify Android arm64 debug APK
+        run: bash scripts/build-android.sh
 
       - name: Upload Android test APK
         uses: actions/upload-artifact@v4
         with:
           name: dsh-client-android-test-${{ github.run_number }}
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist/android/DSH-Client-arm64-v8a-debug.apk
+          if-no-files-found: error
           retention-days: 14
