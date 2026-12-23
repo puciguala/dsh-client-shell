@@ -5,7 +5,7 @@ const { mkdtempSync, rmSync } = require('node:fs');
 const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
 const { createWorkspaces } = require('./workspaces.cjs');
 
 const profile = mkdtempSync(path.join(os.tmpdir(), 'dsh-workspaces-test-'));
@@ -44,6 +44,7 @@ async function run() {
     hostId, hostName: hostId.toUpperCase(), endpoints: hostId === 'offline' ? [] : [{ url: host.url }],
   }));
   let failChrome = false;
+  let connectionMenuOpened;
   const workspaces = createWorkspaces({
     async core(method, { hostId, sessionId } = {}) {
       if (method === 'list_hosts') return hosts;
@@ -64,6 +65,7 @@ async function run() {
     assert.ok(workspaces.accepts(sender));
     if (method === 'workspace_tabs') return workspaces.snapshot(sender);
     if (method === 'tab_action') return workspaces.action(sender, args);
+    if (method === 'connections_menu') return connectionMenuOpened();
     assert.equal(method, 'open_host');
     return workspaces.open(args.hostId, args.sessionId, sender);
   });
@@ -102,6 +104,39 @@ async function run() {
     first.setContentSize(803, 601);
     await resized;
     assert.deepEqual(live.getBounds(), { x: 0, y: bar, width: 803, height: 601 - bar });
+    if (process.platform === 'win32') {
+      // Application menu updates must not recreate a second title/menu row.
+      Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '连接', submenu: [{ label: '连接管理' }] }]));
+      assert.equal(first.menuBarVisible, false);
+      assert.ok(first.isMinimizable() && first.isMaximizable() && first.isClosable());
+      const geometry = await chrome(first).executeJavaScript(`new Promise(resolve => {
+        const check = () => {
+          const overlay = navigator.windowControlsOverlay;
+          const rect = overlay.getTitlebarAreaRect();
+          if (!overlay.visible || innerWidth !== 803 || rect.width >= innerWidth) return requestAnimationFrame(check);
+          const header = document.querySelector('.bar');
+          const menu = document.getElementById('connections');
+          const picker = document.querySelector('.picker');
+          const region = element => getComputedStyle(element).getPropertyValue('-webkit-app-region');
+          resolve({
+            height: rect.height, barWidth: header.getBoundingClientRect().width, titleWidth: rect.width,
+            reserved: innerWidth - rect.width, pickerInside: picker.getBoundingClientRect().right <= rect.x + rect.width,
+            menuVisible: !menu.hidden && menu.getBoundingClientRect().width > 0,
+            regions: [header, document.querySelector('.tabs'), picker, menu].map(region),
+          });
+        };
+        check();
+      })`);
+      assert.equal(geometry.height, bar);
+      assert.equal(geometry.barWidth, geometry.titleWidth);
+      assert.ok(geometry.reserved > 0 && geometry.pickerInside && geometry.menuVisible);
+      assert.deepEqual(geometry.regions, ['drag', 'no-drag', 'no-drag', 'no-drag']);
+      const opened = new Promise((resolve) => { connectionMenuOpened = resolve; });
+      await chrome(first).executeJavaScript('document.getElementById("connections").click()');
+      await opened;
+    } else {
+      assert.equal(await chrome(first).executeJavaScript('document.getElementById("connections").hidden'), true);
+    }
     await workspaces.action(chrome(first), { action: 'reorder', hostId: 'b', destination: 'a' });
     assert.deepEqual((await snapshot(first)).group.tabs.map(({ hostId }) => hostId), ['b', 'a']);
     assert.deepEqual(await chrome(first).executeJavaScript(`new Promise(resolve => {

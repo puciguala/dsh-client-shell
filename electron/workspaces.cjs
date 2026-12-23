@@ -3,6 +3,7 @@ const path = require('node:path');
 const { BrowserWindow, WebContentsView, screen } = require('electron');
 
 const MAC = process.platform === 'darwin';
+const WINDOWS = process.platform === 'win32';
 const BAR = MAC ? 36 : 44;
 const SECURE = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
 const CHANGED = 'workspace-tabs-changed';
@@ -106,6 +107,7 @@ function createWorkspaces({ core, attachLocal, reportWarning }) {
       title: 'DSH Client', width: 1280, height: 820, minWidth: 480, minHeight: 460,
       useContentSize: true, show: false, webPreferences: SECURE,
       ...(MAC ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 12, y: 12 } } : {}),
+      ...(WINDOWS ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#f2f3f8', symbolColor: '#1b1d2b', height: BAR } } : {}),
       ...detachBounds(point),
     });
     try {

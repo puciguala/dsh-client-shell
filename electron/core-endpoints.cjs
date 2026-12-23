@@ -39,7 +39,8 @@ async function pairingHeader(lookup, hostId, endpoint, signal) {
   const origin = new URL(endpoint).origin;
   // HTTP uses the authority; HTTPS uses the whole origin, as in DSH browser-auth.
   const digest = createHash('sha256').update(origin.replace(/^http:\/\//, '')).digest('base64url');
-  const cookieName = `dsh-auth-${digest}`;
+  // The dsh-remote-mobile gateway has its own HttpOnly pairing cookie.
+  const names = [`dsh-auth-${digest}`, 'dsh_mobile_token'];
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(2000)]);
   let abort;
   const timeout = new Promise((resolve) => {
@@ -49,10 +50,13 @@ async function pairingHeader(lookup, hostId, endpoint, signal) {
   });
   try {
     if (deadline.aborted) return null;
-    const raw = await Promise.race([timeout, Promise.resolve().then(() => lookup({ hostId, endpoint, cookieName }))]);
-    // RFC 6265 cookie-octet; never accept whitespace or a second cookie/header.
-    return typeof raw === 'string' && raw.length > 0 && raw.length <= 4096 &&
-      !/[^\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]/.test(raw) ? `${cookieName}=${raw}` : null;
+    const pairs = await Promise.race([timeout, Promise.all(names.map(async (cookieName) => {
+      const raw = await lookup({ hostId, endpoint, cookieName });
+      // RFC 6265 cookie-octet; never accept whitespace or a second cookie/header.
+      return typeof raw === 'string' && raw.length > 0 && raw.length <= 4096 &&
+        !/[^\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]/.test(raw) ? `${cookieName}=${raw}` : null;
+    }))]);
+    return pairs?.filter(Boolean).join('; ') || null;
   } catch {
     return null;
   } finally {

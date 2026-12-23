@@ -12,3 +12,4 @@ contextBridge.exposeInMainWorld('__DSH_DESKTOP__', {
   },
 });
 if (process.platform === 'darwin') contextBridge.exposeInMainWorld('__DSH_MAC_TITLEBAR__', true);
+if (process.platform === 'win32') contextBridge.exposeInMainWorld('__DSH_WIN_TITLEBAR__', true);

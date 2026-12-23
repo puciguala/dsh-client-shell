@@ -191,8 +191,9 @@ function createCore(statePath, { onEvent = () => {}, pairingCookie = () => null 
           const cookie = await pairingHeader(pairingCookie, hostId, ep.url, signal);
           signal.throwIfAborted();
           if (ep.lastVerifiedAt === null) {
-            if (!cookie) throw new Error('请先在 DSH 页面完成配对');
-            if ((await probeOrUnavailable(ep.url, { cookie, signal }))?.hostId !== hostId) {
+            const info = await probeOrUnavailable(ep.url, { cookie, signal });
+            if (info === null) throw new Error('请先在 DSH 页面完成配对');
+            if (info?.hostId !== hostId) {
               throw new Error('此地址未通过 Host 身份或配对校验');
             }
           }

@@ -87,7 +87,7 @@ function refreshHosts(hosts) {
     { label: 'DSH Client', submenu: [{ role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit' }] },
     { label: '编辑', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
   );
-  menu.push({ label: '连接', submenu: connections });
+  menu.push({ id: 'connections', label: '连接', submenu: connections });
   if (mac) menu.push({ label: '窗口', submenu: [{ role: 'minimize' }, { role: 'close' }] });
   Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
 }
@@ -140,10 +140,11 @@ function showNotification({ host, event }) {
 
 async function pairingCookie({ endpoint, cookieName } = {}) {
   const url = new URL(endpoint);
-  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !/^dsh-auth-[\w-]{43}$/.test(cookieName)) return null;
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !/^(?:dsh-auth-[\w-]{43}|dsh_mobile_token)$/.test(cookieName)) return null;
   const cookies = await session.fromPartition('persist:dsh-remote').cookies.get({ url: `${url.origin}/_dsh-bridge/ws`, name: cookieName });
   const host = (value) => value?.replace(/^\.|^\[|\]$/g, '').toLowerCase();
-  return cookies.find((cookie) => cookie.path === '/' && host(cookie.domain) === host(url.hostname))?.value ?? null;
+  return cookies.find((cookie) => cookie.path === '/' && host(cookie.domain) === host(url.hostname) &&
+    (!cookie.secure || url.protocol === 'https:'))?.value ?? null;
 }
 
 function coreEvent(name, payload) {
@@ -228,6 +229,13 @@ ipcMain.handle('dsh-shell:invoke', async ({ sender, senderFrame }, method, args 
     if (!workspaces.accepts(sender)) throw new Error('工作区窗口已关闭');
     if (method === 'workspace_tabs') return workspaces.snapshot(sender);
     if (method === 'tab_action') return workspaces.action(sender, args);
+    if (process.platform === 'win32' && method === 'connections_menu') {
+      const window = BrowserWindow.fromWebContents(sender);
+      if (!window) throw new Error('工作区窗口已关闭');
+      const menu = Menu.getApplicationMenu()?.getMenuItemById('connections')?.submenu;
+      if (!menu) throw new Error('连接菜单尚未就绪');
+      return menu.popup({ window, x: 10, y: 44 });
+    }
     throw new Error('页签栏无权执行此命令');
   }
   if (method === 'get_shell_settings') return getSettings();

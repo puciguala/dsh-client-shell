@@ -1,5 +1,10 @@
 const { core, event } = window.__DSH_DESKTOP__;
 document.documentElement.classList.toggle('mac-titlebar', window.__DSH_MAC_TITLEBAR__ === true);
+const windows = window.__DSH_WIN_TITLEBAR__ === true;
+document.documentElement.classList.toggle('win-titlebar', windows);
+const connections = document.getElementById('connections');
+connections.hidden = !windows;
+connections.addEventListener('click', () => core.invoke('connections_menu').catch(report));
 const tabs = document.getElementById('tabs');
 const open = document.getElementById('open');
 const message = document.getElementById('error');

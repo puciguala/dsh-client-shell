@@ -28,9 +28,12 @@ test('Endpoint policy and pairing cookie scope match the native core', async () 
   const signal = new AbortController().signal;
   const endpoint = 'http://192.168.31.238:3081';
   const args = { hostId: 'id', endpoint, cookieName: 'dsh-auth-cDaG4rxayY0KoNtvQeQJr22HzbJOq0TqWsN5YYB4bEA' };
-  let requested;
-  assert.equal(await pairingHeader((value) => { requested = value; return 'fixture.token'; }, 'id', endpoint, signal), `${args.cookieName}=fixture.token`);
-  assert.deepEqual(requested, args);
+  const requested = [];
+  const mobile = { ...args, cookieName: 'dsh_mobile_token' };
+  assert.equal(await pairingHeader((value) => { requested.push(value); return value.cookieName === args.cookieName ? 'fixture.token' : null; }, 'id', endpoint, signal), `${args.cookieName}=fixture.token`);
+  assert.deepEqual(requested, [args, mobile]);
+  assert.equal(await pairingHeader(({ cookieName }) => cookieName === mobile.cookieName ? 'fixture.mobile' : null, 'id', endpoint, signal), 'dsh_mobile_token=fixture.mobile');
+  assert.equal(await pairingHeader(() => 'fixture.token', 'id', endpoint, signal), `${args.cookieName}=fixture.token; dsh_mobile_token=fixture.token`);
   for (const raw of ['', 'a=b; c=d', 'fixture\n', 'a b', 'ü', 'x'.repeat(4097)]) {
     assert.equal(await pairingHeader(() => raw, 'id', endpoint, signal), null);
   }
@@ -79,9 +82,10 @@ test('Legacy store, paired navigation, WS identity, ACK/dedup and reconnect work
   });
   let backupOnline = false;
   let routeHostId = hostId;
+  let bypass = false;
   const primary = createServer((req, res) => {
     if (req.url !== '/dsh/_dsh-bridge/discover') return res.writeHead(404).end();
-    if (req.headers.cookie !== cookie) return res.writeHead(401).end();
+    if (!bypass && req.headers.cookie !== cookie) return res.writeHead(401).end();
     res.end(JSON.stringify({ hostId: routeHostId, hostName: 'Paired fixture', protocolVersion: 1, tcpPort: primary.address().port }));
   });
   const wss = new WebSocketServer({ server: primary });
@@ -120,7 +124,7 @@ test('Legacy store, paired navigation, WS identity, ACK/dedup and reconnect work
   const events = [], cookieRequests = [];
   const core = createCore(path, {
     onEvent: (event, payload) => events.push({ event, payload }),
-    pairingCookie: (args) => { cookieRequests.push(args); return paired && args.endpoint === endpoint ? token : null; },
+    pairingCookie: (args) => { cookieRequests.push(args); return paired && args.endpoint === endpoint && args.cookieName === cookieName ? token : null; },
   });
   t.after(() => core.close());
   const call = core.call;
@@ -209,8 +213,12 @@ test('Legacy store, paired navigation, WS identity, ACK/dedup and reconnect work
   await until(() => peers[2].socket.readyState === peers[2].socket.CLOSED, 'mismatched event Host did not end the connection');
   assert.equal(ackCount(peers[2]), 1);
   await call('disconnect_host', { hostId });
+  // A saved address may have been pending before the operator enabled passwordless LAN access.
+  paired = false;
+  bypass = true;
   await call('connect_host', { hostId });
   await until(() => peers.length === 4 && peers[3].messages.some((msg) => msg.type === 'heartbeat'), 'disconnect did not release the connection');
+  assert.equal(peers[3].request.headers.cookie, undefined);
   assert.deepEqual(await call('forget_host', { hostId }), []);
   post(peers[3], { ...notice, eventId: 'after-forget' });
   await until(() => peers[3].socket.readyState === peers[3].socket.CLOSED, 'forget did not close the active connection');

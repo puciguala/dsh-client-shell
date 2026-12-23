@@ -4,11 +4,15 @@ body { margin: 0; overflow: hidden; }
 .bar { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 100vh; border-bottom: 1px solid #e9eaf3; user-select: none; }
 .bar > img { flex: none; }
 .mac-titlebar .bar { padding-inline-start: 88px; }
-.mac-titlebar .bar > img { display: none; }
+:is(.mac-titlebar, .win-titlebar) .bar > img { display: none; }
 .mac-titlebar .tabs { align-items: center; }
 .mac-titlebar .tab { height: 28px; border-radius: 8px; border-bottom: 1px solid #e0e2eb; }
-.mac-titlebar .bar { -webkit-app-region: drag; }
-.mac-titlebar :is(.tabs, .picker) { -webkit-app-region: no-drag; }
+:is(.mac-titlebar, .win-titlebar) .bar { -webkit-app-region: drag; }
+:is(.mac-titlebar, .win-titlebar) :is(.tabs, .picker, .connections) { -webkit-app-region: no-drag; }
+.win-titlebar .bar { position: relative; margin-left: env(titlebar-area-x, 0px); width: env(titlebar-area-width, calc(100% - 160px)); }
+.connections { flex: none; border: 0; border-radius: 8px; background: transparent; padding: 1px; cursor: pointer; }
+.connections img { display: block; }
+.connections:hover { background: #e9eaf3; }
 .tabs { display: flex; align-self: stretch; align-items: end; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; gap: 3px; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab, .picker { border: 1px solid #e0e2eb; border-radius: 8px; color: #495066; background: #fff; font: inherit; cursor: pointer; }
