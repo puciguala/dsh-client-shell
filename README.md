@@ -24,7 +24,7 @@ macOS 工作区的页签和原生红绿灯共用一行；Windows 和 Linux 保�
 
 Android GitHub 测试包和内部发布包不包含 JNI 库，同一个 APK 适用于 Android 9（API 28）及以上的设备或模拟器，无需针对 ARM64 或 x86_64 分别构建。Gradle 使用 debug keystore 自动签名；正式发布签名仍需单独配置。Android 和桌面使用同一品牌图标。
 
-移动端除了扫描局域网，也会探测一台名为 `dsh` 的 Tailscale 主机。把运行桥接的设备在 Tailscale 中命名为 `dsh`，开启尾网 MagicDNS 和手机的「使用 Tailscale DNS」，再点「重新扫描」。该入口只探测 `dsh:3081`，不会枚举整个尾网；其他主机仍可手动添加 Tailscale IP 或可解析的 MagicDNS 地址。
+移动端除了扫描局域网，还会通过已连接的 Tailscale VPN 探测一台已知设备。在「网络发现」填入设备名（如 `office-mac`）、完整的 MagicDNS 名称（如 `office-mac.example.ts.net`）或 Tailscale IPv4 地址，点「重新扫描」保存；留空使用 `dsh`。后续自动扫描会使用保存的目标。使用名称时需开启尾网 MagicDNS 和手机的「使用 Tailscale DNS」，同时确保 DSH Client 未被排除在 VPN 之外。发现使用 TCP `3081`；若返回 HTTP 401，还需收到 UDP `3082` 的发现回复才会显示待配对地址。不会枚举整个尾网。其他主机或自定义端口仍可通过「手动添加」输入 DSH Web 地址。
 
 Android 安装包统一由 GitHub Actions 使用 Gradle 8.13、JDK 21、Android SDK API 36 和 Build Tools 36.0.0 构建，无需本地安装打包工具链。工作流运行 Kotlin 单元测试，并校验 APK 包名、版本、签名及不包含动态库。
 

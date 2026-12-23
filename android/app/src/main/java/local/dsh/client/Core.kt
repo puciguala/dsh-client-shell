@@ -237,7 +237,7 @@ internal class Core(path: File, private val event: (String, Any) -> Unit) {
 
 internal class CoreCommands(
     private val verify: (String, String?, String?) -> HostProbe?,
-    private val scanNetwork: () -> HostScan,
+    private val scanNetwork: (String) -> HostScan,
     private val pairingCookie: (String) -> String?,
     private val emit: (String, JSONObject) -> Unit,
     private val openStore: () -> CoreStore,
@@ -250,7 +250,7 @@ internal class CoreCommands(
         "get_client_identity" -> store.identityJson()
         "list_hosts" -> store.hostsJson()
         "get_preferences" -> store.preferencesJson()
-        "discover_hosts" -> discover()
+        "discover_hosts" -> discover(args)
         "validate_and_save_host" -> saveManual(args)
         "save_discovered_host" -> {
             val id = args.requiredString("hostId")
@@ -304,8 +304,12 @@ internal class CoreCommands(
         return core.update { state -> state.withMergedHost(host.copy(clientName = state.clientName)) }.host(host.hostId)!!.toJson()
     }
 
-    private fun discover(): JSONObject {
-        val scan = scanNetwork()
+    private fun discover(args: JSONObject): JSONObject {
+        val tailscaleName = args.optionalString("tailscaleName")?.let { input ->
+            val name = normalizeTailscaleName(input)
+            core.update { it.copy(tailscaleName = name) }.tailscaleName
+        } ?: store.tailscaleName
+        val scan = scanNetwork(tailscaleName)
         val found = linkedMapOf<String, SavedHost>()
         val confirmed = mutableSetOf<Pair<String, String>>()
         for (candidate in scan.candidates.sortedByDescending(HostCandidate::verified)) {
@@ -334,7 +338,8 @@ internal class CoreCommands(
             next
         }
         discovered = suggestions
-        return json("hosts" to saved.hostsJson(), "discovered" to JSONArray(suggestions.map(SavedHost::toJson)), "tailscale" to scan.tailscale)
+        return json("hosts" to saved.hostsJson(), "discovered" to JSONArray(suggestions.map(SavedHost::toJson)),
+            "tailscale" to scan.tailscale, "tailscaleName" to tailscaleName)
     }
 
     private fun resolve(args: JSONObject): JSONObject {

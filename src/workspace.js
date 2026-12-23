@@ -41,7 +41,7 @@ async function refresh() {
     close.className = 'tab-close';
     close.title = `关闭页签：${button.title}`;
     close.setAttribute('aria-label', close.title);
-    close.textContent = '×';
+    close.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 3 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
     tab.append(button, close);
     return tab;
   }));

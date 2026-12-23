@@ -50,9 +50,15 @@
             <div><h1 id="heading-discovery" tabindex="-1">网络发现</h1><p>查找可以连接的 DSH Web 服务。</p></div>
             <div class="page-actions">
               <button class="text-button" data-action="add" disabled><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>手动添加</button>
-              <button class="primary" id="discover" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>重新扫描</button>
+              <button class="primary" id="discover" type="submit" form="discovery-form" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg>重新扫描</button>
             </div>
           </header>
+          <form id="discovery-form">
+            <div id="tailscale-target" hidden>
+              <label class="field">Tailscale 设备名或 IPv4（可选）<input id="tailscale-name" placeholder="dsh" maxlength="254" autocapitalize="none" spellcheck="false" aria-describedby="tailscale-help" /></label>
+              <p id="tailscale-help" class="field-note">只探测这一台设备；留空使用 dsh。点击「重新扫描」保存。</p>
+            </div>
+          </form>
           <div class="scan-bar" role="status"><span class="spinner" id="scan-spinner" hidden aria-hidden="true"></span><span id="scan-status">等待扫描…</span></div>
           <p id="tailscale-note" class="foot-note" role="status" hidden></p>
           <h2 class="section-heading">发现的 DSH Web <span class="count" id="found-count" hidden></span></h2>
@@ -72,17 +78,18 @@
               <label class="field">设备名称<input name="clientName" placeholder="例如：办公室 Mac" maxlength="128" /></label>
               <label class="field">设备 ID<input name="clientId" readonly /></label>
             </div>
-            <h2 class="section-heading">通用</h2>
-            <div class="settings-block">
-              <label class="toggle-row"><span><strong>开机自启</strong><small>登录系统后自动启动 DSH Client</small></span><input type="checkbox" role="switch" name="autoStart" /></label>
-              <label class="toggle-row"><span><strong>关闭时最小化到托盘</strong><small>点击关闭按钮时隐藏到系统托盘而非退出</small></span><input type="checkbox" role="switch" name="closeToTray" /></label>
-              <label class="toggle-row" id="auto-update-row" hidden><span><strong>自动检查更新</strong><small>启动时检查新版本</small></span><input type="checkbox" role="switch" name="autoCheckUpdates" /></label>
+            <div id="desktop-settings" hidden>
+              <h2 class="section-heading">通用</h2>
+              <div class="settings-block">
+                <label class="toggle-row"><span><strong>开机自启</strong><small>登录系统后自动启动 DSH Client</small></span><input type="checkbox" role="switch" name="autoStart" /></label>
+                <label class="toggle-row"><span><strong>关闭时最小化到托盘</strong><small>点击关闭按钮时隐藏到系统托盘而非退出</small></span><input type="checkbox" role="switch" name="closeToTray" /></label>
+                <label class="toggle-row" id="auto-update-row" hidden><span><strong>自动检查更新</strong><small>启动时检查新版本</small></span><input type="checkbox" role="switch" name="autoCheckUpdates" /></label>
+              </div>
+              <h2 class="section-heading">连接偏好</h2>
+              <div class="settings-block">
+                <label class="toggle-row"><span><strong>启动时自动连接上次使用的 DSH</strong><small>打开客户端时恢复上次工作区</small></span><input type="checkbox" role="switch" name="reopenLastHost" /></label>
+              </div>
             </div>
-            <h2 class="section-heading">连接偏好</h2>
-            <div class="settings-block">
-              <label class="toggle-row"><span><strong>启动时自动连接上次使用的 DSH</strong><small>打开客户端时恢复上次工作区</small></span><input type="checkbox" role="switch" name="reopenLastHost" /></label>
-            </div>
-            <p id="desktop-only" class="field-note" hidden>上述开关和自动更新仅在桌面端可用。</p>
             <h2 class="section-heading">关于</h2>
             <div class="settings-block about-row"><div><strong>DSH Client</strong><small id="app-version"></small></div><button class="text-button" type="button" id="check-update" hidden>检查更新</button></div>
             <p id="update-status" class="feedback" role="status"></p>

@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLSocketFactory
 
 internal const val PROTOCOL_VERSION = 1
+internal const val DEFAULT_TAILSCALE_NAME = "dsh"
 private const val DISCOVERY_PORT = 3082
 private const val HTTP_PORT = 3081
 private const val MAX_REPLY = 8192
@@ -56,7 +57,15 @@ internal data class HostProbe(
 )
 
 internal data class HostCandidate(val host: HostProbe, val endpoint: String, val source: String, val verified: Boolean)
-internal data class HostScan(val candidates: List<HostCandidate>, val tailscale: String)
+internal class HostScan(lan: List<HostCandidate>, tail: HostCandidate?, tailnetResolved: Boolean) {
+    val candidates = lan + listOfNotNull(tail)
+    val tailscale = when {
+        !tailnetResolved -> "targetUnavailable"
+        tail == null -> "noHost"
+        tail.verified -> "verified"
+        else -> "pending"
+    }
+}
 
 internal interface HostSocket : AutoCloseable {
     fun send(text: String): Boolean
@@ -74,11 +83,12 @@ internal class ShareNetwork {
             require(expectedHostId == null || it.hostId == expectedHostId) { "该地址属于另一个 Host" }
         }
 
-    fun discover(): HostScan {
-        // ponytail: only the conventional MagicDNS name, not an authorized tailnet directory.
+    fun discover(tailscaleName: String): HostScan {
+        // ponytail: one known device; multiple unknown hosts require an authorized directory.
         val dnsStartedAt = System.nanoTime()
         val dns = dnsWorker.submit(Callable {
-            InetAddress.getAllByName("dsh").firstOrNull(::isTailnetIPv4) as? Inet4Address
+            val name = if (tailscaleName.endsWith(".ts.net")) "$tailscaleName." else tailscaleName
+            InetAddress.getAllByName(name).filterIsInstance<Inet4Address>().firstOrNull(::isTailnetIPv4)
         })
         val lan = udpDiscover(listOfNotNull(broadcastAddress, ownLanIPv4()))
         val dnsRemaining = PROBE_TIMEOUT_MS - elapsedMillis(dnsStartedAt)
@@ -95,7 +105,7 @@ internal class ShareNetwork {
                 HostCandidate(host ?: announced, base, "lan", host != null)
             }.getOrNull()
         } }).mapNotNull { it.get() }
-        return HostScan(local + listOfNotNull(tailProbe?.get()), if (tail == null) "presetUnavailable" else "presetScanned")
+        return HostScan(local, tailProbe?.get(), tail != null)
     }
 
     private fun discoverTail(address: Inet4Address): HostCandidate? = runCatching {
@@ -192,6 +202,25 @@ internal class ShareNetwork {
 
 private fun elapsedMillis(startedAt: Long) = NANOSECONDS.toMillis(System.nanoTime() - startedAt)
 private fun baseUrl(address: Inet4Address) = "http://${address.hostAddress}:$HTTP_PORT"
+
+private val dnsLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+internal fun normalizeTailscaleName(input: String): String {
+    val name = input.trim().lowercase().ifEmpty { return DEFAULT_TAILSCALE_NAME }
+    require(name.length <= 254) { "Tailscale 设备名过长" }
+    val fqdn = name.removeSuffix(".")
+    val labels = fqdn.split('.')
+    val ipv4 = if (labels.size == 4 && name == fqdn) labels.mapNotNull { label ->
+        label.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == label }?.toByte()
+    } else emptyList()
+    val valid = when {
+        ipv4.size == 4 -> isTailnetIPv4(InetAddress.getByAddress(ipv4.toByteArray()))
+        name == fqdn && labels.size == 1 -> dnsLabel.matches(name) && name.any { it in 'a'..'z' }
+        else -> fqdn.length <= 253 && labels.size == 4 && fqdn.endsWith(".ts.net") && labels.all(dnsLabel::matches)
+    }
+    require(valid) { "请输入 Tailscale 设备名、完整的 MagicDNS 名称或 Tailscale IPv4 地址（不含端口）" }
+    return fqdn
+}
 
 internal fun isTailnetIPv4(address: InetAddress): Boolean = address is Inet4Address &&
     address.address[0].toInt() == 100 && (address.address[1].toInt() and 0xc0) == 0x40

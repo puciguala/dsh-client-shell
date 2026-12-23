@@ -120,6 +120,7 @@ internal data class SavedState(
     val hosts: List<SavedHost> = emptyList(),
     val preferences: ClientPreferences = ClientPreferences(),
     val lastHostId: String? = null,
+    val tailscaleName: String = DEFAULT_TAILSCALE_NAME,
 ) {
     fun host(id: String) = hosts.firstOrNull { it.hostId == id }
 
@@ -133,7 +134,7 @@ internal data class SavedState(
     fun preferencesJson() = preferences.toJson().put("clientId", clientId).put("clientName", clientName)
         .put("lastHostId", lastHostId ?: JSONObject.NULL)
     fun toJson() = identityJson().put("hosts", hostsJson()).put("preferences", preferences.toJson())
-        .put("lastHostId", lastHostId ?: JSONObject.NULL)
+        .put("lastHostId", lastHostId ?: JSONObject.NULL).put("tailscaleName", tailscaleName)
 }
 
 internal class CoreStore(private val path: File) {
@@ -173,7 +174,7 @@ internal class CoreStore(private val path: File) {
             require(id.isNotBlank())
             SavedState(id, if (name.isBlank() || name == "未命名设备 · Tauri") clientName("", id) else name,
                 (0 until hosts.length()).map { SavedHost.fromJson(hosts.getJSONObject(it)) },
-                preferences, obj.optionalString("lastHostId"))
+                preferences, obj.optionalString("lastHostId"), normalizeTailscaleName(obj.optionalString("tailscaleName").orEmpty()))
         } catch (failure: Exception) {
             throw IllegalStateException("无法读取连接管理数据", failure)
         }

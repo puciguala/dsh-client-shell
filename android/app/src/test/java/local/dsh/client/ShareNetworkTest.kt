@@ -55,6 +55,25 @@ class ShareNetworkTest {
         }
     }
 
+    @Test fun discoveryTargetOnlyAcceptsKnownMagicDnsNamesAndTailnetIp() {
+        assertEquals("dsh", normalizeTailscaleName(" "))
+        assertEquals("office-mac", normalizeTailscaleName("Office-Mac"))
+        assertEquals("office.example.ts.net", normalizeTailscaleName(" Office.Example.TS.NET. "))
+        assertEquals("100.64.0.2", normalizeTailscaleName("100.64.0.2"))
+        listOf("office.ts.net", "office.example.com", "https://office", "office/path", "office:3081", "-office",
+            "a".repeat(64), "192.168.0.2", "100.128.0.2", "100.064.0.2", "office..ts.net").forEach {
+            assertThrows(IllegalArgumentException::class.java) { normalizeTailscaleName(it) }
+        }
+    }
+
+    @Test fun tailnetResolutionDoesNotCountAsHostDiscovery() {
+        val candidate = HostCandidate(HostProbe(hostId.toString(), "fixture", 1, 3081), "http://100.64.0.2:3081", "tailscale", false)
+        assertEquals("targetUnavailable", HostScan(emptyList(), null, false).tailscale)
+        assertEquals("noHost", HostScan(emptyList(), null, true).tailscale)
+        assertEquals("pending", HostScan(emptyList(), candidate, true).tailscale)
+        assertEquals("verified", HostScan(emptyList(), candidate.copy(verified = true), true).tailscale)
+    }
+
     @Test fun httpProbeKeepsExactScopedCookieAndDoesNotFollowRedirects() {
         val server = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val base = "http://127.0.0.1:${server.localPort}"

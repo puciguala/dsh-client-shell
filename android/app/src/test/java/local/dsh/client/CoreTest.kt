@@ -30,7 +30,7 @@ class CoreTest {
         """.trimIndent()) }
         val store = CoreStore(file)
         val events = mutableListOf<String>()
-        val commands = CoreCommands({ _, _, _ -> host }, { HostScan(listOf(HostCandidate(host, lan, "lan", true)), "presetScanned") },
+        val commands = CoreCommands({ _, _, _ -> host }, { HostScan(listOf(HostCandidate(host, lan, "lan", true)), null, false) },
             { null }, { name, _ -> events += name }) { store }
         val args = json("hostId" to id)
         assertEquals("device-id", (commands.call("get_client_identity", json()) as JSONObject).getString("clientId"))
@@ -42,7 +42,7 @@ class CoreTest {
         commands.call("rename_host", json("hostId" to id, "displayName" to " 本地名称 "))
         commands.call("remember_opened_host", args)
         assertEquals("host-used", events.single())
-        commands.call("discover_hosts", json())
+        assertEquals("dsh", (commands.call("discover_hosts", json()) as JSONObject).getString("tailscaleName"))
         commands.call("save_preferences", json("clientName" to "Updated", "closeToTray" to false,
             "autoCheckUpdates" to false, "reopenLastHost" to true))
 
@@ -64,6 +64,27 @@ class CoreTest {
         assertEquals("{broken", file.readText())
     }
 
+    @Test fun discoveryTargetIsSavedOnlyByExplicitRescanAndSurvivesRestart() {
+        val path = temp.root.resolve("state.json")
+        val names = mutableListOf<String>()
+        fun commands(store: CoreStore) = CoreCommands({ _, _, _ -> null }, { name ->
+            names += name
+            HostScan(emptyList(), null, true)
+        }, { null }, { _, _ -> }) { store }
+
+        val first = commands(CoreStore(path))
+        val explicit = first.call("discover_hosts", json("tailscaleName" to " Office.Example.TS.NET. ")) as JSONObject
+        assertEquals("office.example.ts.net", explicit.getString("tailscaleName"))
+        assertEquals("noHost", explicit.getString("tailscale"))
+        assertThrows(IllegalArgumentException::class.java) { first.call("discover_hosts", json("tailscaleName" to "office:3081")) }
+        val restarted = commands(CoreStore(path))
+        val automatic = restarted.call("discover_hosts", json()) as JSONObject
+        assertEquals("office.example.ts.net", automatic.getString("tailscaleName"))
+        assertEquals("dsh", (restarted.call("discover_hosts", json("tailscaleName" to "")) as JSONObject).getString("tailscaleName"))
+        assertEquals("dsh", CoreStore(path).state.tailscaleName)
+        assertEquals(listOf("office.example.ts.net", "office.example.ts.net", "dsh"), names)
+    }
+
     @Test fun unauthenticatedRoutesNeedConfirmationAndSessionsNeedMatchingIdentity() {
         val store = CoreStore(temp.root.resolve("state.json"))
         val checks = mutableListOf<Pair<String, String?>>()
@@ -73,7 +94,7 @@ class CoreTest {
             assertTrue(expected == null || expected == id)
             checks += endpoint to cookie
             if (authorized && endpoint == lan && cookie == "scoped=token") host else null
-        }, { HostScan(listOf(HostCandidate(host, lan, "lan", false)), "presetUnavailable") },
+        }, { HostScan(listOf(HostCandidate(host, lan, "lan", false)), null, false) },
             { endpoint -> cookieRequestedFor = endpoint; "scoped=token".takeIf { endpoint == lan } }, { _, _ -> }) { store }
         assertThrows(IllegalStateException::class.java) { commands.call("validate_and_save_host", json("endpoint" to tailnet)) }
         val pending = commands.call("validate_and_save_host", json("endpoint" to tailnet, "expectedHostId" to id.uppercase())) as JSONObject

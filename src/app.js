@@ -87,6 +87,7 @@ function discoveryRow(host) {
 function renderControls() {
   const busy = !model.ready || model.scanning || model.mutating;
   $('discover').disabled = busy;
+  $('tailscale-name').readOnly = busy;
   for (const button of $('content').querySelectorAll('[data-action]:not([data-action="open"])')) button.disabled = busy;
 }
 
@@ -111,9 +112,12 @@ function renderScanStatus(count) {
   feedback('scan-status', model.scanning ? '正在扫描 DSH Web 服务…'
     : model.scanError || (model.scanned ? (count ? `找到 ${count} 个可添加或待确认的 Host` : '扫描完成，没有新连接或待确认的地址。') : '等待扫描…'), !model.scanning && Boolean(model.scanError));
   const note = $('tailscale-note');
+  const name = $('tailscale-name').defaultValue || $('tailscale-name').placeholder;
   note.textContent = ({
-    presetUnavailable: '移动端无法列出所有 Tailscale 设备。要自动发现一台主机，请在 Tailscale 中将该设备命名为 dsh，并在手机启用 Tailscale DNS；其他主机可手动添加。',
-    presetScanned: '已探测 Tailscale 设备 dsh；其他尾网主机可手动添加。',
+    targetUnavailable: `未获得 ${name} 的 Tailscale IPv4。请检查设备名、手机的 Tailscale 连接和 DNS 设置。`,
+    noHost: `已取得 ${name} 的 Tailscale IPv4，但未发现 DSH Host。请检查主机桥接、尾网访问权限和端口。`,
+    pending: `已收到 ${name} 上的 DSH 发现回复；仍需确认新增地址并完成配对。`,
+    verified: `已验证 ${name} 上的 DSH Host。`,
     unavailable: '未从本机 Tailscale 获取到可扫描的 IPv4 节点。本次仅扫描局域网；也可以手动添加地址。',
   })[model.tailscale] || '';
   note.hidden = !note.textContent;
@@ -152,7 +156,14 @@ async function discover(automatic = false) {
   renderScanStatus();
   renderControls();
   try {
-    const { hosts, discovered, tailscale } = await invoke('discover_hosts');
+    const target = $('tailscale-name');
+    const manualTarget = !automatic && !$('tailscale-target').hidden;
+    const syncTarget = manualTarget || target.value === target.defaultValue;
+    const { hosts, discovered, tailscale, tailscaleName } = await invoke('discover_hosts', manualTarget ? { tailscaleName: target.value } : {});
+    if (typeof tailscaleName === 'string') {
+      target.defaultValue = tailscaleName === target.placeholder ? '' : tailscaleName;
+      if (syncTarget) target.value = target.defaultValue;
+    }
     model.hosts = hosts;
     model.discovered = discovered;
     model.tailscale = tailscale;
@@ -286,8 +297,8 @@ function applySettings(settings) {
   $('device-id').textContent = `设备 ID · ${id.length > 10 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id}`;
   $('device-id').title = id;
   $('app-version').textContent = `版本 v${settings.version}`;
-  $('desktop-only').hidden = settings.desktop;
-  $('auto-update-row').hidden = $('check-update').hidden = !settings.updatesAvailable;
+  $('desktop-settings').hidden = !settings.desktop;
+  $('auto-update-row').hidden = $('check-update').hidden = !settings.desktop || !settings.updatesAvailable;
   $('settings-form').hidden = $('save-settings').hidden = false;
 }
 
@@ -356,7 +367,8 @@ async function main() {
     if (button) showPage(button);
   });
   $('content').addEventListener('click', hostAction);
-  $('discover').addEventListener('click', () => discover());
+  $('tailscale-target').hidden = !window.__DSH_MOBILE__;
+  $('discovery-form').addEventListener('submit', (event) => { event.preventDefault(); void discover(); });
   $('host-form').addEventListener('submit', submitHost);
   $('remove-form').addEventListener('submit', removeHost);
   $('settings-form').addEventListener('submit', saveSettings);
