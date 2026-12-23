@@ -156,13 +156,23 @@ async function tailscaleNodes(signal) {
   if (process.platform === 'darwin') programs.push('/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/opt/homebrew/bin/tailscale', '/usr/local/bin/tailscale');
   for (const program of programs) {
     signal?.throwIfAborted();
+    const pending = exec(program, ['status', '--json'], {
+      encoding: 'buffer', timeout: 2000, windowsHide: true, killSignal: 'SIGKILL', maxBuffer: Infinity,
+    });
+    // On macOS, aborting execFile before a failed spawn reports ENOENT can signal the entire process group.
+    const abort = () => {
+      const child = pending.child;
+      if (child?.pid > 0 && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    };
+    signal?.addEventListener('abort', abort, { once: true });
     try {
-      const { stdout } = await exec(program, ['status', '--json'], {
-        encoding: 'buffer', timeout: 2000, signal, windowsHide: true, killSignal: 'SIGKILL', maxBuffer: Infinity,
-      });
+      const { stdout } = await pending;
+      signal?.throwIfAborted();
       return tailscaleIpv4s(JSON.parse(utf8.decode(stdout)));
     } catch {
       signal?.throwIfAborted();
+    } finally {
+      signal?.removeEventListener('abort', abort);
     }
   }
   return [];

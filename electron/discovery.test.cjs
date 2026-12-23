@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const http = require('node:http');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { test } = require('node:test');
 const { acceptUdpReply, probe, scan, tailscaleIpv4s } = require('./discovery.cjs');
 
@@ -94,7 +97,13 @@ test('probe times out even while receiving chunks, and supports cancellation', {
   await assert.rejects(probe(`${base}/cancel`, { signal: controller.signal }), { name: 'AbortError' });
 });
 
-test('scan stops cleanly when aborted while starting LAN and CLI work', async () => {
+test('scan stops cleanly when aborted during a missing Tailscale CLI spawn', async (t) => {
+  const path = process.env.PATH;
+  process.env.PATH = join(tmpdir(), `missing-dsh-cli-${randomUUID()}`);
+  t.after(() => {
+    if (path === undefined) delete process.env.PATH;
+    else process.env.PATH = path;
+  });
   const controller = new AbortController();
   const pending = scan({ signal: controller.signal });
   controller.abort(new Error('scan cancelled'));
