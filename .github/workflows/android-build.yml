@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Android arm64 debug APK
+    name: Android debug APK (ABI-independent)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,12 +31,9 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: '17093898'
-          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.0.13004108
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
 
-      - name: Install Rust target
-        run: rustup target add aarch64-linux-android
-
-      - name: Build and verify native Android APK
+      - name: Test, build and verify Android APK
         run: bash scripts/build-android.sh
 
       - name: Upload Android APK

@@ -1,6 +1,6 @@
-// Run with the Electron executable after building the debug Rust core.
+// Run with the Electron executable; the Node connection core runs in-process.
 const assert = require('node:assert/strict');
-const { mkdtempSync, rmSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const http = require('node:http');
 const { networkInterfaces, tmpdir } = require('node:os');
 const path = require('node:path');
@@ -9,6 +9,13 @@ const { app, BrowserWindow } = require('electron');
 
 const profile = mkdtempSync(path.join(tmpdir(), 'dsh-shell-smoke-'));
 process.env.DSH_SHELL_TEST_PROFILE = profile;
+const stateFile = path.join(profile, 'state.json');
+const clientId = '297400b5-a09b-49c8-8b97-000000000001';
+// The current released client uses this exact persisted schema. Retain identity on upgrade.
+writeFileSync(stateFile, JSON.stringify({
+  clientId, clientName: 'Existing Device', hosts: [], lastHostId: null,
+  preferences: { closeToTray: false, autoCheckUpdates: false, reopenLastHost: false },
+}));
 const hostId = 'dsh-shell-smoke';
 const ip = Object.values(networkInterfaces()).flat().find((item) => item?.family === 'IPv4' && !item.internal)?.address;
 const host = http.createServer((request, response) => {
@@ -45,6 +52,8 @@ async function test() {
   // This smoke is a script entry, so Electron reports its own version instead of package.json.
   assert.equal(settings.version, app.getVersion());
   assert.equal(settings.updatesAvailable, false);
+  assert.equal(settings.clientId, clientId);
+  assert.equal(settings.clientName, 'Existing Device');
   assert.deepEqual(await invoke('list_hosts'), []);
   await assert.rejects(invoke('verify_update_manifest', {}), /不支持的本地命令/);
   const added = await invoke('validate_and_save_host', { endpoint: `http://${ip}:${host.address().port}`, expectedHostId: null, displayName: 'Smoke Alias' });
@@ -62,7 +71,10 @@ async function test() {
   await invoke('forget_host', { hostId });
   assert.equal(workspace.isDestroyed(), true);
   assert.deepEqual(await invoke('list_hosts'), []);
-  console.log('Electron manager, real Rust sidecar, Host save/open/forget, startup identity and local-only IPC passed.');
+  const persisted = JSON.parse(readFileSync(stateFile, 'utf8'));
+  assert.equal(persisted.clientId, clientId);
+  assert.deepEqual(persisted.hosts, []);
+  console.log('Electron manager, Node connection core, Host save/open/forget, startup identity and local-only IPC passed.');
 }
 
 function quit() {

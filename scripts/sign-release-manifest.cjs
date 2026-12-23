@@ -37,7 +37,7 @@ async function signRelease(directory, tag) {
     const signature = join(scratch, 'signature');
     const manifestPath = join(directory, 'electron-latest.json');
     writeFileSync(privateKey, Buffer.from(key, 'base64'), { mode: 0o600 });
-    const pinnedKey = readFileSync(join(__dirname, '../native/update-public-key.txt'), 'utf8').trim();
+    const pinnedKey = readFileSync(join(__dirname, '../assets/update-public-key.txt'), 'utf8').trim();
     writeFileSync(publicKey, Buffer.from(pinnedKey, 'base64'));
     writeFileSync(manifestPath, manifest);
 

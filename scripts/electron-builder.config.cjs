@@ -1,16 +1,12 @@
 const release = process.env.DSH_RELEASE_BUILD === '1';
-const sidecar = `dsh-shell-core${process.platform === 'win32' ? '.exe' : ''}`;
 
 module.exports = {
   appId: 'local.dsh.client',
   directories: { output: 'dist/desktop' },
-  files: ['electron/**/*', '!electron/**/*.test.cjs', 'src/**/*', 'assets/icon.png'],
-  extraResources: [
-    { from: `native/target/release/${sidecar}`, to: `native/${sidecar}` },
-    ...(release && process.platform !== 'linux' ? [{
-      from: 'scripts/electron-update-enabled.json', to: 'electron-update-enabled.json',
-    }] : []),
-  ],
+  files: ['electron/**/*', '!electron/**/*.test.cjs', 'src/**/*', 'assets/icon.png', 'assets/update-public-key.txt'],
+  extraResources: release && process.platform !== 'linux' ? [{
+    from: 'scripts/electron-update-enabled.json', to: 'electron-update-enabled.json',
+  }] : [],
   publish: null,
   mac: {
     target: release ? ['dmg', 'zip'] : ['dmg'],

@@ -2,7 +2,8 @@ const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeIma
 const { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync } = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { startCore } = require('./core.cjs');
+const { createCore } = require('./core.cjs');
+const { autoStart, verifyUpdateManifest } = require('./desktop-helpers.cjs');
 const { createWorkspaces } = require('./workspaces.cjs');
 const { createUpdater } = require('./updater.cjs');
 
@@ -154,7 +155,7 @@ function coreEvent(name, payload) {
 
 function statePath() {
   const current = path.join(app.getPath('userData'), 'state.json');
-  if (testProfile) return { current, migrated: false };
+  if (testProfile) return current;
   const base = process.platform === 'linux'
     ? process.env.XDG_DATA_HOME || path.join(app.getPath('home'), '.local', 'share')
     : app.getPath('appData');
@@ -166,14 +167,17 @@ function statePath() {
       const copy = path.join(stage, 'state.json');
       copyFileSync(legacy, copy);
       linkSync(copy, current);
-      return { current, migrated: true };
+      return current;
     } catch (error) { if (error.code !== 'EEXIST') throw error; }
     finally { rmSync(stage, { recursive: true, force: true }); }
   }
-  return { current, migrated: false };
+  return current;
 }
 
-function core(method, args) {
+async function core(method, args) {
+  if (method === 'auto_start_enabled') return autoStart(app);
+  if (method === 'set_auto_start') return autoStart(app, args.enabled);
+  if (method === 'verify_update_manifest') return verifyUpdateManifest(args.manifest, args.signature);
   return runtime.call(method, args);
 }
 
@@ -243,18 +247,11 @@ function launch() {
   const remoteSession = session.fromPartition('persist:dsh-remote');
   remoteSession.setPermissionCheckHandler(() => false);
   remoteSession.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
-  const bin = `dsh-shell-core${process.platform === 'win32' ? '.exe' : ''}`;
-  const binary = app.isPackaged ? path.join(process.resourcesPath, 'native', bin) : path.join(ROOT, 'native', 'target', 'debug', bin);
-  const { current, migrated } = statePath();
-  runtime = startCore(binary, [current, process.env.APPIMAGE || process.execPath], { onEvent: coreEvent, pairingCookie });
+  runtime = createCore(statePath(), { onEvent: coreEvent, pairingCookie });
   updater = createUpdater({ app, core });
   workspaces = createWorkspaces({ core, attachLocal, reportError, reportWarning: (message) => send('workspace-warning', message) });
   setupTray();
   showManager();
-  if (migrated && app.isPackaged) {
-    void core('auto_start_enabled').then((enabled) => enabled && core('set_auto_start', { enabled: true }))
-      .catch((error) => send('workspace-warning', `无法迁移开机自启设置：${error.message}`));
-  }
   void Promise.all([core('list_hosts'), core('get_preferences')]).then(([hosts, preferences]) => {
     refreshHosts(hosts);
     closeToTray = !!tray && preferences.closeToTray;

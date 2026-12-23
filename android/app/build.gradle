@@ -10,14 +10,11 @@ def version = new JsonSlurper().parse(new File(repo, 'package.json')).version
 def parts = version.split(/[.-]/).take(3).collect { it.toInteger() }
 def managerAssets = layout.buildDirectory.dir('generated/managerAssets')
 def appIcon = layout.buildDirectory.dir('generated/appIcon')
-def nativeLibraries = layout.buildDirectory.dir('generated/jniLibs')
-def rustTarget = layout.buildDirectory.dir('rust-target')
 
 android {
     namespace 'local.dsh.client'
     compileSdk 36
     buildToolsVersion '36.0.0'
-    ndkVersion '28.0.13004108'
 
     defaultConfig {
         applicationId 'local.dsh.client'
@@ -25,7 +22,6 @@ android {
         targetSdk 36
         versionCode parts[0] * 1000000 + parts[1] * 1000 + parts[2]
         versionName version
-        ndk { abiFilters 'arm64-v8a' }
     }
 
     buildFeatures { buildConfig true }
@@ -36,7 +32,6 @@ android {
     sourceSets.main {
         assets.srcDir managerAssets
         res.srcDir appIcon
-        jniLibs.srcDir nativeLibraries
     }
 }
 
@@ -45,7 +40,9 @@ kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget
 dependencies {
     implementation 'androidx.activity:activity-ktx:1.10.1'
     implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'org.java-websocket:Java-WebSocket:1.6.1'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
 }
 
 def prepareManager = tasks.register('prepareManagerAssets', Sync) {
@@ -67,37 +64,4 @@ def prepareIcon = tasks.register('prepareAppIcon', Sync) {
     rename { 'dsh_client.png' }
 }
 
-def buildNative = tasks.register('buildNative', Exec) {
-    def core = new File(repo, 'native')
-    def library = nativeLibraries.map { it.file('arm64-v8a/libdsh_shell_core.so') }
-    inputs.files(fileTree(core) { include 'Cargo.toml', 'Cargo.lock', 'src/**' })
-    inputs.property('sdk', android.defaultConfig.minSdk)
-    inputs.property('ndk', android.ndkVersion)
-    outputs.file(library)
-    workingDir repo
-    commandLine 'cargo', 'build', '--locked', '--release', '--lib', '--manifest-path',
-        new File(core, 'Cargo.toml'), '--target', 'aarch64-linux-android'
-    environment 'CARGO_TARGET_DIR', rustTarget.get().asFile.absolutePath
-    environment 'CARGO_PROFILE_RELEASE_STRIP', 'symbols'
-    doFirst {
-        def prebuilt = new File(android.ndkDirectory, 'toolchains/llvm/prebuilt')
-        def bin = new File(prebuilt.listFiles().find { it.isDirectory() }, 'bin')
-        def clang = new File(bin, "aarch64-linux-android${android.defaultConfig.minSdk}-clang").absolutePath
-        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', clang
-        environment 'CC_aarch64_linux_android', clang
-        environment 'AR_aarch64_linux_android', new File(bin, 'llvm-ar').absolutePath
-    }
-    doLast {
-        project.copy {
-            from rustTarget.get().file('aarch64-linux-android/release/libdsh_shell_core.so')
-            into library.get().asFile.parentFile
-        }
-    }
-}
-
 tasks.named('preBuild').configure { dependsOn prepareManager, prepareIcon }
-tasks.configureEach { task ->
-    if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
-        task.dependsOn buildNative
-    }
-}

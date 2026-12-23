@@ -1,6 +1,6 @@
 # dsh-client-shell
 
-跨平台 DSH 客户端：桌面使用 Electron，Android 使用原生 Kotlin，两个平台共享 Rust 连接内核。桌面管理页分为连接管理、网络发现和设置；多个 Host 默认在同一工作区窗口用页签打开，各自使用隔离的网页视图。Android 使用全屏工作区。
+跨平台 DSH 客户端：桌面使用 Electron 和 Node.js，Android 使用原生 Kotlin。桌面管理页分为连接管理、网络发现和设置；多个 Host 默认在同一工作区窗口用页签打开，各自使用隔离的网页视图。Android 使用全屏工作区。
 
 ## 桌面开发
 
@@ -8,12 +8,11 @@
 npm ci
 npm run check
 npm run dev
-npm run build
 ```
 
-桌面开发需要 Node.js 22.12+、Rust stable 和系统原生编译工具链（macOS 的 Xcode Command Line Tools、Windows 的 MSVC、Linux 的 C 编译器）。命令使用当前机器的架构，安装包输出到 `dist/desktop/`。Linux 可以原生开发并构建 AppImage；运行安装包时可能需要发行版的 FUSE 2 兼容包。
+桌面开发需要 Node.js 22.12+。本地仅用于开发和回归检查，安装包统一由 GitHub Actions 构建。Linux 可以原生开发，不随正式 Release 发布。
 
-Rust 连接内核位于 `native/`。开发命令会先编译 `dsh-shell-core`，打包命令会在 Electron 的 `resources/native/` 中捆绑其发布版，不要求用户安装 Rust。Client ID、Host 元数据与客户端偏好保存在应用数据目录的 `state.json`，不保存外部推送 Token。
+桌面连接内核在 Electron 主进程内运行，不启动独立进程。Client ID、Host 元数据与客户端偏好保存在应用数据目录的 `state.json`，不保存外部推送 Token。
 
 工作区页签末尾的「+」用于打开已保存的连接，每个页签上的「×」只关闭该页签。拖动可调整顺序；拖出页签可独立成窗，拖到另一窗口的页签栏可合并。切换和移动页签不重新加载页面；页签和活动窗口标题只显示 Host 名称（设置过别名时显示别名）。
 
@@ -23,18 +22,11 @@ macOS 工作区的页签和原生红绿灯共用一行；Windows 和 Linux 保�
 
 ## Android
 
-Android GitHub 测试包和内部发布包均为 ARM64（`arm64-v8a`）APK，由 Gradle 使用 debug keystore 自动签名，同时优化并剥离 Rust 调试符号。Android 和桌面使用同一品牌图标；正式发布签名仍需单独配置。
+Android GitHub 测试包和内部发布包不包含 JNI 库，同一个 APK 适用于 Android 9（API 28）及以上的设备或模拟器，无需针对 ARM64 或 x86_64 分别构建。Gradle 使用 debug keystore 自动签名；正式发布签名仍需单独配置。Android 和桌面使用同一品牌图标。
 
 移动端除了扫描局域网，也会探测一台名为 `dsh` 的 Tailscale 主机。把运行桥接的设备在 Tailscale 中命名为 `dsh`，开启尾网 MagicDNS 和手机的「使用 Tailscale DNS」，再点「重新扫描」。该入口只探测 `dsh:3081`，不会枚举整个尾网；其他主机仍可手动添加 Tailscale IP 或可解析的 MagicDNS 地址。
 
-本地完整构建需要 Node.js、Gradle 8.13、JDK 21、Android SDK API 36 / Build Tools 36.0.0、NDK 28.0.13004108（设置 `ANDROID_HOME`）及 Rust Android target：
-
-```bash
-rustup target add aarch64-linux-android
-bash scripts/build-android.sh
-```
-
-产物位于 `dist/android/DSH-Client-arm64-v8a-debug.apk`。脚本也会校验 APK 的 ABI 和签名，并输出 APK 实际大小；x86_64 模拟器需另外构建对应 ABI。
+Android 安装包统一由 GitHub Actions 使用 Gradle 8.13、JDK 21、Android SDK API 36 和 Build Tools 36.0.0 构建，无需本地安装打包工具链。工作流运行 Kotlin 单元测试，并校验 APK 包名、版本、签名及不包含动态库。
 
 ## GitHub 自动打包与更新
 

@@ -1,18 +1,22 @@
 {
   "name": "dsh-client-shell",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Cross-platform shell for named DSH Clients and multiple Hosts.",
   "productName": "DSH Client",
   "author": "DSH",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "cargo build --manifest-path native/Cargo.toml --locked --target-dir native/target && electron .",
-    "build": "cargo build --manifest-path native/Cargo.toml --release --locked --target-dir native/target && electron-builder --config scripts/electron-builder.config.cjs --publish never",
-    "check": "node --check src/app.js && node --check src/workspace.js && node --check src/updater.js && node --check electron/main.cjs && node --test electron/updater.test.cjs scripts/sign-release-manifest.test.cjs"
+    "dev": "electron .",
+    "build": "electron-builder --config scripts/electron-builder.config.cjs --publish never",
+    "check": "node --check src/app.js && node --check src/workspace.js && node --check src/updater.js && node --check electron/main.cjs && node --test electron/core.test.cjs electron/discovery.test.cjs electron/desktop-helpers.test.cjs electron/updater.test.cjs android/test/manager-bridge.test.mjs scripts/sign-release-manifest.test.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "ws": "8.23.4"
   }
 }

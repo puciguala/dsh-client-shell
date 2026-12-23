@@ -1,10 +1,11 @@
 node_modules/
-target/
+native/target/
 dist/
 .gradle/
 android/**/build/
 android/local.properties
 .DS_Store
 *.log
+# Legacy update signing material, not a build cache.
 .tauri/
 *.key

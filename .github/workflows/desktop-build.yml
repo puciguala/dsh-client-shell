@@ -48,10 +48,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify source and manifest generator
+      - name: Verify source and run unit tests
         run: npm run check
 
-      - name: Build Electron package and Rust sidecar
+      - name: Build Electron package
         env:
           DSH_RELEASE_BUILD: ${{ inputs.release && '1' || '0' }}
           MACOSX_DEPLOYMENT_TARGET: '13.0'

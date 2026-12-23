@@ -58,7 +58,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "DSH Client $GITHUB_REF_NAME" \
-            --notes 'Electron desktop installers and Android internal debug APK. To migrate from the Tauri desktop client, install the new package manually.' \
+            --notes 'Electron desktop installers and ABI-independent Android internal debug APK. To migrate from the Tauri desktop client, install the new package manually.' \
             "dist/release/DSH-Client-$version-mac-x64.dmg" \
             "dist/release/DSH-Client-$version-mac-arm64.dmg" \
             "dist/release/DSH-Client-$version-mac-x64.zip" \
