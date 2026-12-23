@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, session } = require('electron');
 const { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync } = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -93,7 +93,13 @@ function refreshHosts(hosts) {
 
 function setupTray() {
   try {
-    tray = new Tray(ICON);
+    let image = nativeImage.createFromPath(ICON);
+    if (process.platform === 'darwin') {
+      const retina = image.resize({ width: 36, height: 36, quality: 'best' });
+      image = image.resize({ width: 18, height: 18, quality: 'best' });
+      image.addRepresentation({ scaleFactor: 2, buffer: retina.toPNG() });
+    }
+    tray = new Tray(image);
     tray.setToolTip('DSH Client');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '显示连接管理', click: showManager },

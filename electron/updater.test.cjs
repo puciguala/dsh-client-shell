@@ -1,6 +1,12 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { parseManifest } = require('./updater.cjs');
+const { getText, parseManifest } = require('./updater.cjs');
+
+test('release requests reject non-HTTPS URLs before networking', async () => {
+  for (const url of ['http://github.com/', 'file:///tmp/update.json', '']) {
+    await assert.rejects(getText(url, 4096), /必须使用 HTTPS/);
+  }
+});
 
 test('update installer is bound to version, platform and official repository', () => {
   const entry = {

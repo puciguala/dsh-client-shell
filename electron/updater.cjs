@@ -31,9 +31,15 @@ function parseManifest(data, current, platform) {
 }
 
 async function openRelease(url, signal) {
-  const response = await require('electron').net.fetch(url, { signal, credentials: 'omit' });
+  if (URL.parse(url)?.protocol !== 'https:') throw new Error('更新地址必须使用 HTTPS');
+  const updates = require('electron').session.fromPartition('dsh-updates');
+  // Chromium's fetch response may not expose its final URL. Check every request,
+  // including redirects, before sending it in an isolated update-only session.
+  updates.webRequest.onBeforeRequest((details, reply) => {
+    reply({ cancel: URL.parse(details.url)?.protocol !== 'https:' });
+  });
+  const response = await updates.fetch(url, { signal, credentials: 'omit' });
   if (!response.ok || !response.body) throw new Error(`读取更新失败（HTTP ${response.status}）`);
-  if (new URL(response.url).protocol !== 'https:') throw new Error('更新地址不可降级为 HTTP');
   return response;
 }
 
@@ -157,4 +163,4 @@ function createUpdater({ app, core }) {
   };
 }
 
-module.exports = { createUpdater, parseManifest };
+module.exports = { createUpdater, getText, parseManifest };
